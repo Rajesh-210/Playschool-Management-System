@@ -1,0 +1,8 @@
+# Replace playschool.yourdomain.com with your real domain (or DuckDNS subdomain)
+# pointing to your EC2 Public IP (e.g. 3.80.75.215).
+# Caddy automatically issues and renews free Let's Encrypt HTTPS certificates.
+
+playschool.yourdomain.com {
+    encode gzip
+    reverse_proxy localhost:3000
+}

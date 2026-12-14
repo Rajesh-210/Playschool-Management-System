@@ -55,5 +55,9 @@ pytest
 
 ## Jenkins CI/CD Pipeline & Setup
 
-A declarative [Jenkinsfile](./Jenkinsfile) and Jenkins server setup ([jenkins/README.md](./jenkins/README.md)) are included to run `docker compose config -q`, build & test the FastAPI backend (`pytest`), build the React frontend, and deploy to AWS EC2 via SSH ([jenkins/deploy-ec2.sh](./jenkins/deploy-ec2.sh)) or locally on the Jenkins host.
+A declarative [Jenkinsfile](./Jenkinsfile) and Jenkins server setup ([jenkins/README.md](./jenkins/README.md)) are included to run `docker compose config -q`, lint (`ruff`), build & test the FastAPI backend (`pytest`), build the React frontend, scan images with Trivy, and deploy to AWS EC2 via SSH ([jenkins/deploy-ec2.sh](./jenkins/deploy-ec2.sh)) or locally on the Jenkins host.
+
+## Production Operations (Alembic, Monitoring, S3 Backups, HTTPS)
+
+See [docs/PRODUCTION-OPS.md](./docs/PRODUCTION-OPS.md) for Alembic migrations, Prometheus & Grafana (`docker compose --profile monitoring up -d`), daily PostgreSQL S3 backups ([scripts/backup-postgres.sh](./scripts/backup-postgres.sh)), and Let's Encrypt HTTPS via Caddy ([deploy/Caddyfile](./deploy/Caddyfile)).
 

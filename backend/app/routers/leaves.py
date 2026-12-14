@@ -43,7 +43,7 @@ def list_leaves(
         stmt = stmt.where(Child.parent_id == current_user.id)
 
     leaves = db.scalars(stmt).unique().all()
-    return [_to_leave_out(l) for l in leaves]
+    return [_to_leave_out(item) for item in leaves]
 
 
 @router.post("", response_model=LeaveRequestOut, status_code=status.HTTP_201_CREATED)

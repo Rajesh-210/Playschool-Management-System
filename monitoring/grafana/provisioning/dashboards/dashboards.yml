@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: "EduVedha Dashboards"
+    orgId: 1
+    folder: "Edu Vedha Playschool"
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

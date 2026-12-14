@@ -33,6 +33,16 @@ pipeline {
             defaultValue: 'main',
             description: 'Git branch to pull on EC2 during deployment'
         )
+        booleanParam(
+            name: 'RUN_SECURITY_SCAN',
+            defaultValue: true,
+            description: 'Run Trivy container vulnerability scan on built Docker images'
+        )
+        booleanParam(
+            name: 'STRICT_TRIVY_SCAN',
+            defaultValue: false,
+            description: 'Fail the pipeline if Trivy detects HIGH/CRITICAL OS or package CVEs'
+        )
     }
 
     environment {
@@ -61,7 +71,7 @@ pipeline {
                     docker run --rm \
                         -v "${WORKSPACE}/backend/tests:/app/tests:ro" \
                         playschool-backend:${BUILD_NUMBER} \
-                        pytest -v
+                        sh -c "ruff check app tests && pytest -v"
                 '''
             }
         }
@@ -69,6 +79,25 @@ pipeline {
         stage('Build Frontend (React + TypeScript)') {
             steps {
                 sh 'docker build -t playschool-frontend:${BUILD_NUMBER} ./frontend'
+            }
+        }
+
+        stage('Container Vulnerability Scan (Trivy)') {
+            when {
+                expression { return params.RUN_SECURITY_SCAN }
+            }
+            steps {
+                script {
+                    def exitCode = params.STRICT_TRIVY_SCAN ? '1' : '0'
+                    sh """
+                        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+                            aquasec/trivy:latest image --severity HIGH,CRITICAL --exit-code ${exitCode} --no-progress \
+                            playschool-backend:${BUILD_NUMBER}
+                        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+                            aquasec/trivy:latest image --severity HIGH,CRITICAL --exit-code ${exitCode} --no-progress \
+                            playschool-frontend:${BUILD_NUMBER}
+                    """
+                }
             }
         }
 

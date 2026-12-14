@@ -84,22 +84,6 @@ def admit_child(
     return _to_child_out(loaded)
 
 
-@router.delete("/{child_id}")
-def delete_child(
-    child_id: int,
-    db: Session = Depends(get_db),
-    _: User = Depends(require_roles("ADMIN")),
-) -> dict[str, str]:
-    """Permanently delete a student record and cascading child records (ADMIN only)."""
-    child = db.get(Child, child_id)
-    if not child:
-        raise HTTPException(status_code=404, detail="Student not found")
-
-    db.delete(child)
-    db.commit()
-    return {"message": "Student record deleted successfully"}
-
-
 @router.patch("/{child_id}", response_model=ChildOut)
 def update_child(
     child_id: int,

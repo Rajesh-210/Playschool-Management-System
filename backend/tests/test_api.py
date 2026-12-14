@@ -45,6 +45,19 @@ def test_health_endpoint(client: TestClient):
     res = client.get("/health")
     assert res.status_code == 200
     assert res.json() == {"status": "healthy", "database": "connected"}
+    assert res.headers.get("x-content-type-options") == "nosniff"
+    assert res.headers.get("x-frame-options") == "SAMEORIGIN"
+
+
+def test_prometheus_metrics_and_alembic(client: TestClient):
+    metrics_res = client.get("/metrics")
+    assert metrics_res.status_code == 200
+    assert "http_requests_total" in metrics_res.text
+
+    with engine.connect() as conn:
+        version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
+        assert version_row is not None
+        assert version_row[0] == "0001_initial_schema"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):

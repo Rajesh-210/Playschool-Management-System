@@ -1,12 +1,14 @@
-"""FastAPI application entrypoint for LittleBloom Playschool Management System."""
+"""FastAPI application entrypoint for Edu Vedha International Play School."""
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
 
 from app.config import get_settings
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal
+from app.migrate import run_migrations
 from app.routers import (
     announcements,
     attendance,
@@ -27,8 +29,8 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Initialize schema and seed demo data on startup."""
-    Base.metadata.create_all(bind=engine)
+    """Run Alembic migrations and seed demo data on startup."""
+    run_migrations()
     if settings.seed_on_startup:
         with SessionLocal() as db:
             seed_database(db)
@@ -49,6 +51,21 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next) -> Response:
+    """Attach standard HTTP security headers to every API response."""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
+
+
+Instrumentator(should_group_status_codes=True).instrument(app).expose(
+    app, endpoint="/metrics", include_in_schema=False
 )
 
 
