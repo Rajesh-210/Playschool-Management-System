@@ -10,28 +10,8 @@ pipeline {
     parameters {
         choice(
             name: 'DEPLOY_TARGET',
-            choices: ['local', 'ssh-ec2', 'skip'],
-            description: 'local: deploy on this EC2 Jenkins host | ssh-ec2: deploy via SSH to a remote EC2 host | skip: CI checks only'
-        )
-        string(
-            name: 'EC2_HOST',
-            defaultValue: '',
-            description: 'Public IP or DNS of target AWS EC2 instance (required when DEPLOY_TARGET=ssh-ec2)'
-        )
-        string(
-            name: 'EC2_USER',
-            defaultValue: 'ubuntu',
-            description: 'SSH user on EC2 (ubuntu for Ubuntu AMI, ec2-user for Amazon Linux)'
-        )
-        string(
-            name: 'DEPLOY_DIR',
-            defaultValue: '/opt/playschool-management-system',
-            description: 'Target directory on EC2 where the repository is deployed'
-        )
-        string(
-            name: 'GIT_BRANCH_NAME',
-            defaultValue: 'main',
-            description: 'Git branch to pull on EC2 during deployment'
+            choices: ['local', 'skip'],
+            description: 'local: deploy on this EC2 Jenkins host | skip: CI checks only'
         )
         booleanParam(
             name: 'RUN_SECURITY_SCAN',
@@ -48,10 +28,14 @@ pipeline {
             defaultValue: true,
             description: 'Start Caddy HTTPS container on ports 80/443 (requires ports 80 and 443 open in EC2 Security Group)'
         )
+        booleanParam(
+            name: 'RESET_CLEAN_DB',
+            defaultValue: false,
+            description: 'ONE-TIME ONLY: Wipe all demo/existing records and keep only Admin login + 9 Classrooms'
+        )
     }
 
     environment {
-        SSH_CREDENTIAL_ID = 'ec2-ssh-key'
         COMPOSE_PROJECT_NAME = 'playschool'
     }
 
@@ -106,31 +90,6 @@ pipeline {
             }
         }
 
-        stage('Deploy to AWS EC2') {
-            when {
-                expression { return params.DEPLOY_TARGET == 'ssh-ec2' }
-            }
-            steps {
-                script {
-                    if (!params.EC2_HOST?.trim()) {
-                        error('EC2_HOST parameter is required when DEPLOY_TARGET=ssh-ec2')
-                    }
-                    def repoUrl = sh(script: 'git config --get remote.origin.url', returnStdout: true).trim()
-                    if (!repoUrl) {
-                        error('Could not determine Git remote.origin.url for EC2 deployment')
-                    }
-
-                    sshagent(credentials: [env.SSH_CREDENTIAL_ID]) {
-                        sh """
-                            ssh -o StrictHostKeyChecking=accept-new ${params.EC2_USER}@${params.EC2_HOST} \
-                                "REPO_URL='${repoUrl}' BRANCH='${params.GIT_BRANCH_NAME}' DEPLOY_DIR='${params.DEPLOY_DIR}' bash -s" \
-                                < jenkins/deploy-ec2.sh
-                        """
-                    }
-                }
-            }
-        }
-
         stage('Deploy Locally on Jenkins Host') {
             when {
                 expression { return params.DEPLOY_TARGET == 'local' }
@@ -155,6 +114,9 @@ pipeline {
                         docker compose logs --tail=50
                         exit 1
                     """
+                    if (params.RESET_CLEAN_DB == true) {
+                        sh 'docker exec playschool-backend python -m app.reset_db'
+                    }
                 }
             }
         }
