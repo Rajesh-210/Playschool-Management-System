@@ -57,7 +57,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0002_itemized_fee_structure"
+        assert version_row[0] == "0003_widen_billing_month"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):

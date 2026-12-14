@@ -142,7 +142,7 @@ class FeeInvoice(Base):
     invoice_number: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
     child_id: Mapped[int] = mapped_column(ForeignKey("children.id"), nullable=False, index=True)
     invoice_type: Mapped[str] = mapped_column(String(30), nullable=False, default="TERM_1")
-    billing_month: Mapped[str] = mapped_column(String(60), nullable=False)
+    billing_month: Mapped[str] = mapped_column(String(120), nullable=False)
     admission_fee: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     books_uniform_fee: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     activity_fee: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))

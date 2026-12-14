@@ -163,7 +163,7 @@ class DailyLogOut(DailyLogCreate):
 class FeeInvoiceCreate(BaseModel):
     child_id: int
     invoice_type: str = Field(default="CUSTOM", max_length=30)
-    billing_month: str = Field(min_length=3, max_length=60)
+    billing_month: str = Field(min_length=3, max_length=120)
     admission_fee: Decimal = Field(ge=0, default=Decimal("0.00"))
     books_uniform_fee: Decimal = Field(ge=0, default=Decimal("0.00"))
     activity_fee: Decimal = Field(ge=0, default=Decimal("0.00"))
