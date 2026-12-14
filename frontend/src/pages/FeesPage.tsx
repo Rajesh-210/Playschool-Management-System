@@ -30,7 +30,7 @@ export const FeesPage: React.FC = () => {
   const [planForm, setPlanForm] = useState({
     child_id: 0,
     joining_date: "2026-12-14",
-    joining_tuition_mode: "HALF_TERM_1" as "HALF_TERM_1" | "FULL_TERM_1",
+    joining_tuition_amount: "14000",
     include_admission_fee: true,
     custom_annual_tuition: "",
   });
@@ -75,7 +75,8 @@ export const FeesPage: React.FC = () => {
         body: JSON.stringify({
           child_id: planForm.child_id,
           joining_date: planForm.joining_date,
-          joining_tuition_mode: planForm.joining_tuition_mode,
+          joining_tuition_mode: "FULL_TERM_1",
+          joining_tuition_amount: Number(planForm.joining_tuition_amount),
           include_admission_fee: planForm.include_admission_fee,
           custom_annual_tuition: planForm.custom_annual_tuition
             ? Number(planForm.custom_annual_tuition)
@@ -433,7 +434,21 @@ export const FeesPage: React.FC = () => {
                 <label className="block font-bold text-slate-600 mb-1">Student</label>
                 <select
                   value={planForm.child_id}
-                  onChange={(e) => setPlanForm({ ...planForm, child_id: Number(e.target.value) })}
+                  onChange={(e) => {
+                    const nextId = Number(e.target.value);
+                    const nextChild = children.find((c) => c.id === nextId);
+                    const nextTier =
+                      feeTiers.find(
+                        (t) => nextChild && t.standards.includes(nextChild.program_level)
+                      ) || feeTiers[0];
+                    setPlanForm({
+                      ...planForm,
+                      child_id: nextId,
+                      joining_tuition_amount: nextTier
+                        ? String(nextTier.term_1_tuition)
+                        : planForm.joining_tuition_amount,
+                    });
+                  }}
                   className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
                 >
                   {children.map((c) => (
@@ -468,26 +483,75 @@ export const FeesPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-slate-600 mb-1">
-                  Term 1 Payment on Joining Day
-                </label>
-                <select
-                  value={planForm.joining_tuition_mode}
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-bold text-slate-600">
+                    1st Term Tuition on Joining Day (INR)
+                  </label>
+                  {matchedTier && (
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPlanForm({
+                            ...planForm,
+                            joining_tuition_amount: String(matchedTier.term_1_tuition),
+                          })
+                        }
+                        className="rounded-lg bg-teal-500/15 px-2 py-0.5 text-[11px] font-bold text-teal-900 hover:bg-teal-500/25"
+                      >
+                        Full ({formatINR(matchedTier.term_1_tuition)})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPlanForm({
+                            ...planForm,
+                            joining_tuition_amount: String(matchedTier.min_joining_tuition),
+                          })
+                        }
+                        className="rounded-lg bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-900 hover:bg-amber-500/25"
+                      >
+                        Min 50% ({formatINR(matchedTier.min_joining_tuition)})
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <input
+                  type="number"
+                  required
+                  min={matchedTier ? matchedTier.min_joining_tuition : 0}
+                  value={planForm.joining_tuition_amount}
                   onChange={(e) =>
-                    setPlanForm({
-                      ...planForm,
-                      joining_tuition_mode: e.target.value as "HALF_TERM_1" | "FULL_TERM_1",
-                    })
+                    setPlanForm({ ...planForm, joining_tuition_amount: e.target.value })
                   }
                   className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
-                >
-                  <option value="HALF_TERM_1">
-                    Pay 50% of Term 1 on Joining Day (Remaining split in Term 2 & 3)
-                  </option>
-                  <option value="FULL_TERM_1">
-                    Pay Full Term 1 on Joining Day (Term 2 & 3 every 3 months)
-                  </option>
-                </select>
+                />
+                {matchedTier && (
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Joining Total:{" "}
+                    <strong>
+                      {formatINR(
+                        (planForm.include_admission_fee ? matchedTier.admission_fee : 0) +
+                          matchedTier.books_uniform_fee +
+                          matchedTier.activity_fee +
+                          Number(planForm.joining_tuition_amount || 0)
+                      )}
+                    </strong>{" "}
+                    · Remaining{" "}
+                    <strong>
+                      {formatINR(
+                        Math.max(
+                          0,
+                          (planForm.custom_annual_tuition
+                            ? Number(planForm.custom_annual_tuition)
+                            : matchedTier.annual_tuition) -
+                            Number(planForm.joining_tuition_amount || 0)
+                        )
+                      )}
+                    </strong>{" "}
+                    split evenly across Term 2 & Term 3
+                  </p>
+                )}
               </div>
 
               <label className="flex items-center gap-2 font-semibold text-slate-700">

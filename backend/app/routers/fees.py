@@ -244,13 +244,33 @@ def generate_joining_and_term_plan(
         if payload.custom_annual_tuition
         else tier["term_1_tuition"]
     )
+    min_joining_tuition = (term_1_full / Decimal("2")).quantize(Decimal("0.01"))
 
-    if payload.joining_tuition_mode == "HALF_TERM_1":
-        joining_tuition = (term_1_full / Decimal("2")).quantize(Decimal("0.01"))
+    if payload.joining_tuition_amount is not None:
+        if payload.joining_tuition_amount < min_joining_tuition:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Joining day tuition must be at least 50% of Term 1 (₹{min_joining_tuition})",
+            )
+        if payload.joining_tuition_amount > annual_tuition:
+            raise HTTPException(
+                status_code=400,
+                detail="Joining day tuition cannot exceed annual tuition",
+            )
+        joining_tuition = payload.joining_tuition_amount
         remaining_tuition = annual_tuition - joining_tuition
         term_2_tuition = (remaining_tuition / Decimal("2")).quantize(Decimal("0.01"))
         term_3_tuition = remaining_tuition - term_2_tuition
-        joining_label = "Joining Day (Adm + Books/Uniform + Activity + 50% Term 1)"
+        joining_label = "Joining Day (1st Term + Adm + Books/Uniform + Activity)"
+        joining_note = (
+            f"₹{joining_tuition} 1st Term tuition paid on joining day; remaining tuition split across Term 2 & Term 3."
+        )
+    elif payload.joining_tuition_mode == "HALF_TERM_1":
+        joining_tuition = min_joining_tuition
+        remaining_tuition = annual_tuition - joining_tuition
+        term_2_tuition = (remaining_tuition / Decimal("2")).quantize(Decimal("0.01"))
+        term_3_tuition = remaining_tuition - term_2_tuition
+        joining_label = "Joining Day (50% 1st Term + Adm + Books/Uniform + Activity)"
         joining_note = "Includes 50% of Term 1 tuition; remaining tuition split across Term 2 & Term 3."
     else:
         joining_tuition = term_1_full
@@ -261,8 +281,8 @@ def generate_joining_and_term_plan(
             else tier["term_2_tuition"]
         )
         term_3_tuition = remaining_tuition - term_2_tuition
-        joining_label = "Joining Day (Adm + Books/Uniform + Activity + Full Term 1)"
-        joining_note = "Includes full Term 1 tuition; Term 2 & Term 3 due every 3 months."
+        joining_label = "Joining Day (1st Term + Adm + Books/Uniform + Activity)"
+        joining_note = "Includes full 1st Term tuition; Term 2 & Term 3 due every 3 months."
 
     adm_fee = tier["admission_fee"] if payload.include_admission_fee else Decimal("0.00")
     books_fee = tier["books_uniform_fee"]

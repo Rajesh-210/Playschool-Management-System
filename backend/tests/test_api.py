@@ -67,8 +67,8 @@ def test_admin_seeded_dashboard_and_students(client: TestClient):
     body = stats.json()
     assert body["total_students"] == 6
     assert body["total_classrooms"] == 9
-    assert body["collected_fees_inr"] == 71000.0
-    assert body["pending_fees_inr"] == 43500.0
+    assert body["collected_fees_inr"] == 96000.0
+    assert body["pending_fees_inr"] == 58000.0
 
     students = client.get("/api/v1/children", headers=headers)
     assert students.status_code == 200
@@ -311,7 +311,8 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
         json={
             "child_id": 6,
             "joining_date": "2026-12-14",
-            "joining_tuition_mode": "HALF_TERM_1",
+            "joining_tuition_mode": "FULL_TERM_1",
+            "joining_tuition_amount": 10000,
             "include_admission_fee": True,
         },
     )
@@ -321,10 +322,10 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
     assert plan[0]["admission_fee"] == 5000.0
     assert plan[0]["books_uniform_fee"] == 10000.0
     assert plan[0]["activity_fee"] == 3000.0
-    assert plan[0]["tuition_amount"] == 7000.0
-    assert plan[0]["total_amount"] == 25000.0
-    assert plan[1]["tuition_amount"] == 16500.0
-    assert plan[2]["tuition_amount"] == 16500.0
+    assert plan[0]["tuition_amount"] == 10000.0
+    assert plan[0]["total_amount"] == 28000.0
+    assert plan[1]["tuition_amount"] == 15000.0
+    assert plan[2]["tuition_amount"] == 15000.0
 
     # Verify legacy seeded invoice upgrade helper works idempotently
     from decimal import Decimal
@@ -341,5 +342,5 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
         db.commit()
         _sync_legacy_seeded_invoices(db)
         db.refresh(inv1)
-        assert inv1.total_amount == Decimal("25000.00")
+        assert inv1.total_amount == Decimal("32000.00")
         assert inv1.admission_fee == Decimal("5000.00")

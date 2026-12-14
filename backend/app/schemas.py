@@ -176,7 +176,8 @@ class FeeInvoiceCreate(BaseModel):
 class FeePlanGenerateRequest(BaseModel):
     child_id: int
     joining_date: date
-    joining_tuition_mode: Literal["HALF_TERM_1", "FULL_TERM_1"] = "HALF_TERM_1"
+    joining_tuition_mode: Literal["FULL_TERM_1", "HALF_TERM_1"] = "FULL_TERM_1"
+    joining_tuition_amount: Decimal | None = Field(default=None, ge=0)
     include_admission_fee: bool = True
     custom_annual_tuition: Decimal | None = Field(default=None, ge=0)
 
