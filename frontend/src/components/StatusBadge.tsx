@@ -21,6 +21,7 @@ const STATUS_STYLES: Record<string, string> = {
   VISITED: "bg-violet-500/15 text-violet-900 border-violet-300/70",
   ENROLLED: "bg-emerald-500/15 text-emerald-800 border-emerald-300/60",
   CLOSED: "bg-slate-500/15 text-slate-700 border-slate-300/60",
+  LEFT: "bg-slate-500/15 text-slate-700 border-slate-300/60",
 };
 
 export const StatusBadge: React.FC<{ value: string }> = ({ value }) => {

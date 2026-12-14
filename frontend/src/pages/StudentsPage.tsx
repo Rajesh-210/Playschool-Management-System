@@ -1,5 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Phone, Plus, Search, ShieldCheck, UserCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  Archive,
+  Phone,
+  Plus,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  X,
+} from "lucide-react";
 import { apiRequest } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
@@ -13,6 +24,8 @@ export const StudentsPage: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [roomFilter, setRoomFilter] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<string>("ACTIVE");
+  const [confirmDelete, setConfirmDelete] = useState<Child | null>(null);
   const [error, setError] = useState("");
 
   const [form, setForm] = useState({
@@ -78,11 +91,40 @@ export const StudentsPage: React.FC = () => {
     }
   };
 
+  const handleToggleStatus = async (child: Child) => {
+    setError("");
+    const nextStatus = child.status === "ACTIVE" ? "LEFT" : "ACTIVE";
+    try {
+      await apiRequest<Child>(`/children/${child.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update student status");
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!confirmDelete) return;
+    setError("");
+    try {
+      await apiRequest<{ message: string }>(`/children/${confirmDelete.id}`, {
+        method: "DELETE",
+      });
+      setConfirmDelete(null);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete student");
+    }
+  };
+
   const filteredChildren = children.filter((c) => {
     const fullName = `${c.first_name} ${c.last_name}`.toLowerCase();
     const matchesSearch = fullName.includes(searchQuery.toLowerCase());
     const matchesRoom = roomFilter === "ALL" || String(c.classroom_id) === roomFilter;
-    return matchesSearch && matchesRoom;
+    const matchesStatus = statusFilter === "ALL" || c.status === statusFilter;
+    return matchesSearch && matchesRoom && matchesStatus;
   });
 
   return (
@@ -91,7 +133,7 @@ export const StudentsPage: React.FC = () => {
         <div>
           <h2 className="text-2xl font-extrabold text-slate-900">Students & Safety Profiles</h2>
           <p className="text-sm text-slate-600">
-            Allergies, emergency contacts, and authorized pickup guardians.
+            Allergies, emergency contacts, authorized pickup guardians, and student status.
           </p>
         </div>
 
@@ -118,6 +160,15 @@ export const StudentsPage: React.FC = () => {
               </option>
             ))}
           </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="glass-input rounded-2xl px-3 py-2 text-sm"
+          >
+            <option value="ACTIVE">Active Students</option>
+            <option value="LEFT">Left / Alumni</option>
+            <option value="ALL">All Statuses</option>
+          </select>
           {user?.role === "ADMIN" && (
             <button
               onClick={() => setShowForm((s) => !s)}
@@ -130,10 +181,15 @@ export const StudentsPage: React.FC = () => {
         </div>
       </div>
 
+      {error && (
+        <div className="rounded-2xl bg-rose-500/15 border border-rose-300/70 px-4 py-2.5 text-sm font-semibold text-rose-800">
+          {error}
+        </div>
+      )}
+
       {showForm && user?.role === "ADMIN" && (
         <form onSubmit={handleAdmit} className="glass-panel rounded-3xl p-6 space-y-4">
           <h3 className="font-extrabold text-slate-900">New Student Admission</h3>
-          {error && <p className="text-sm text-rose-700 font-semibold">{error}</p>}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <input
               required
@@ -280,10 +336,79 @@ export const StudentsPage: React.FC = () => {
                   <p className="text-slate-500 italic pt-0.5">Note: {child.medical_notes}</p>
                 )}
               </div>
+
+              {user?.role === "ADMIN" && (
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    onClick={() => handleToggleStatus(child)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 border border-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-white shadow-xs"
+                  >
+                    {child.status === "ACTIVE" ? (
+                      <>
+                        <Archive className="h-3.5 w-3.5 text-amber-600" /> Mark Left
+                      </>
+                    ) : (
+                      <>
+                        <RotateCcw className="h-3.5 w-3.5 text-emerald-600" /> Reactivate
+                      </>
+                    )}
+                  </button>
+                  <button
+                    onClick={() => setConfirmDelete(child)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500/15 border border-rose-300/70 px-3 py-1.5 text-xs font-bold text-rose-800 hover:bg-rose-500/25"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}
+
+        {filteredChildren.length === 0 && (
+          <div className="md:col-span-2 glass-panel rounded-3xl p-8 text-center text-sm text-slate-600">
+            No students match the selected filter.
+          </div>
+        )}
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {confirmDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+          <div className="glass-panel bg-white/95 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-slate-900">
+                Delete {confirmDelete.first_name} {confirmDelete.last_name}?
+              </h3>
+              <button
+                onClick={() => setConfirmDelete(null)}
+                className="rounded-full p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Permanently deleting this student will also delete all their attendance logs, daily
+              diary entries, leave requests, and fee invoices. If you want to keep fee receipts and
+              records for audit, use <strong>Mark Left</strong> instead.
+            </p>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                onClick={() => setConfirmDelete(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDelete}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700"
+              >
+                Delete Permanently
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -21,7 +21,7 @@ def _to_classroom_out(room: Classroom) -> ClassroomOut:
         capacity=room.capacity,
         lead_teacher_id=room.lead_teacher_id,
         lead_teacher_name=room.lead_teacher.full_name if room.lead_teacher else None,
-        enrolled_count=len(room.children),
+        enrolled_count=sum(1 for c in room.children if c.status == "ACTIVE"),
     )
 
 

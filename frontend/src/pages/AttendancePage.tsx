@@ -54,7 +54,9 @@ export const AttendancePage: React.FC = () => {
   };
 
   const visibleChildren = children.filter(
-    (c) => roomFilter === "ALL" || String(c.classroom_id) === roomFilter
+    (c) =>
+      c.status === "ACTIVE" &&
+      (roomFilter === "ALL" || String(c.classroom_id) === roomFilter)
   );
 
   return (

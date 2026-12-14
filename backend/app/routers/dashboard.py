@@ -23,12 +23,12 @@ def get_dashboard_stats(
     """Return key metrics scoped to the authenticated user's role."""
     stats_date = target_date or SEED_TODAY
 
-    child_filter = []
+    child_filter = [Child.status == "ACTIVE"]
     if current_user.role == "PARENT":
         child_ids = list(db.scalars(select(Child.id).where(Child.parent_id == current_user.id)).all())
         child_filter.append(Child.id.in_(child_ids) if child_ids else Child.id == -1)
     else:
-        child_ids = list(db.scalars(select(Child.id)).all())
+        child_ids = list(db.scalars(select(Child.id).where(Child.status == "ACTIVE")).all())
 
     total_students = db.scalar(select(func.count(Child.id)).where(*child_filter)) or 0
     total_classrooms = db.scalar(select(func.count(Classroom.id))) or 0

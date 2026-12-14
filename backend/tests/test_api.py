@@ -251,3 +251,20 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
         json={"current_password": "Password123!", "new_password": "NewPassword456!"},
     )
     assert pw_res.status_code == 200
+
+    # Mark converted student as LEFT, verify teacher cannot delete, then ADMIN deletes
+    new_child_id = converted.json()["id"]
+    left_res = client.patch(
+        f"/api/v1/children/{new_child_id}",
+        headers=admin_headers,
+        json={"status": "LEFT"},
+    )
+    assert left_res.status_code == 200
+    assert left_res.json()["status"] == "LEFT"
+
+    forbidden_del = client.delete(f"/api/v1/children/{new_child_id}", headers=teacher_headers)
+    assert forbidden_del.status_code == 403
+
+    del_res = client.delete(f"/api/v1/children/{new_child_id}", headers=admin_headers)
+    assert del_res.status_code == 200
+    assert del_res.json()["message"] == "Student record deleted successfully"
