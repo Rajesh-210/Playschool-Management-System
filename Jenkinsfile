@@ -45,7 +45,7 @@ pipeline {
         )
         booleanParam(
             name: 'ENABLE_HTTPS',
-            defaultValue: false,
+            defaultValue: true,
             description: 'Start Caddy HTTPS container on ports 80/443 (requires ports 80 and 443 open in EC2 Security Group)'
         )
     }
