@@ -43,7 +43,7 @@ def list_announcements(
             target_audience=n.target_audience,
             classroom_id=n.classroom_id,
             created_at=n.created_at,
-            author_name=users_by_id.get(n.created_by, "LittleBloom Staff"),
+            author_name=users_by_id.get(n.created_by, "Edu Vedha Staff"),
         )
         for n in notices
     ]

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, IndianRupee, Plus } from "lucide-react";
+import { CheckCircle2, IndianRupee, Plus, Printer, X } from "lucide-react";
 import { apiRequest, formatINR } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
+import { SCHOOL_INFO } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
 import type { Child, FeeInvoice } from "../types";
 
@@ -10,6 +11,7 @@ export const FeesPage: React.FC = () => {
   const [invoices, setInvoices] = useState<FeeInvoice[]>([]);
   const [children, setChildren] = useState<Child[]>([]);
   const [showForm, setShowForm] = useState(false);
+  const [receiptInvoice, setReceiptInvoice] = useState<FeeInvoice | null>(null);
 
   const [form, setForm] = useState({
     child_id: 0,
@@ -68,17 +70,17 @@ export const FeesPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Fees & Billing (INR ₹)</h2>
-          <p className="text-sm text-slate-500">
-            Monthly tuition, meals, transport invoices, and UPI/Card payment tracking.
+          <h2 className="text-2xl font-extrabold text-slate-900">Fees & Billing (INR ₹)</h2>
+          <p className="text-sm text-slate-600">
+            Monthly tuition, meals, transport invoices, UPI tracking, and official school receipts.
           </p>
         </div>
         {user?.role === "ADMIN" && (
           <button
             onClick={() => setShowForm((s) => !s)}
-            className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+            className="glass-btn-primary inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-sm font-bold"
           >
             <Plus className="h-4 w-4" />
             {showForm ? "Close" : "Generate Invoice"}
@@ -86,29 +88,40 @@ export const FeesPage: React.FC = () => {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white rounded-2xl border border-emerald-200 p-4 flex items-center justify-between">
+      <div className="no-print grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="glass-card rounded-3xl p-5 flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase text-slate-400">Paid Total</p>
-            <p className="text-xl font-bold text-emerald-700 mt-1">{formatINR(totalCollected)}</p>
+            <p className="text-xs font-bold uppercase text-slate-500">Paid Total</p>
+            <p className="text-2xl font-extrabold text-emerald-700 mt-1">
+              {formatINR(totalCollected)}
+            </p>
           </div>
-          <IndianRupee className="h-6 w-6 text-emerald-600" />
+          <div className="icon-3d-badge h-11 w-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white flex items-center justify-center">
+            <IndianRupee className="h-5 w-5" />
+          </div>
         </div>
-        <div className="bg-white rounded-2xl border border-amber-200 p-4 flex items-center justify-between">
+        <div className="glass-card rounded-3xl p-5 flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase text-slate-400">Pending / Overdue</p>
-            <p className="text-xl font-bold text-rose-700 mt-1">{formatINR(totalOutstanding)}</p>
+            <p className="text-xs font-bold uppercase text-slate-500">Pending / Overdue</p>
+            <p className="text-2xl font-extrabold text-rose-700 mt-1">
+              {formatINR(totalOutstanding)}
+            </p>
           </div>
-          <IndianRupee className="h-6 w-6 text-rose-500" />
+          <div className="icon-3d-badge h-11 w-11 rounded-2xl bg-gradient-to-br from-rose-400 to-red-600 text-white flex items-center justify-center">
+            <IndianRupee className="h-5 w-5" />
+          </div>
         </div>
       </div>
 
       {showForm && user?.role === "ADMIN" && (
-        <form onSubmit={handleCreate} className="bg-white rounded-2xl border border-amber-200 p-5 grid grid-cols-1 md:grid-cols-5 gap-3">
+        <form
+          onSubmit={handleCreate}
+          className="no-print glass-panel rounded-3xl p-5 grid grid-cols-1 md:grid-cols-5 gap-3"
+        >
           <select
             value={form.child_id}
             onChange={(e) => setForm({ ...form, child_id: Number(e.target.value) })}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="glass-input rounded-2xl px-3.5 py-2 text-sm"
           >
             {children.map((c) => (
               <option key={c.id} value={c.id}>
@@ -121,7 +134,7 @@ export const FeesPage: React.FC = () => {
             placeholder="Month (e.g. Jan 2027)"
             value={form.billing_month}
             onChange={(e) => setForm({ ...form, billing_month: e.target.value })}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="glass-input rounded-2xl px-3.5 py-2 text-sm"
           />
           <input
             type="number"
@@ -129,7 +142,7 @@ export const FeesPage: React.FC = () => {
             placeholder="Tuition (INR)"
             value={form.tuition_amount}
             onChange={(e) => setForm({ ...form, tuition_amount: e.target.value })}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="glass-input rounded-2xl px-3.5 py-2 text-sm"
           />
           <input
             type="number"
@@ -137,78 +150,171 @@ export const FeesPage: React.FC = () => {
             placeholder="Meals & Transport (INR)"
             value={form.meal_transport_amount}
             onChange={(e) => setForm({ ...form, meal_transport_amount: e.target.value })}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="glass-input rounded-2xl px-3.5 py-2 text-sm"
           />
-          <button
-            type="submit"
-            className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-          >
+          <button type="submit" className="glass-btn-primary rounded-2xl px-4 py-2 text-sm font-bold">
             Create Invoice
           </button>
         </form>
       )}
 
-      <div className="bg-white rounded-2xl border border-amber-100 overflow-hidden shadow-xs">
+      <div className="no-print glass-panel rounded-3xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-amber-50/70 text-xs uppercase text-slate-500 border-b border-amber-100">
+            <thead className="bg-white/60 text-xs font-bold uppercase text-slate-500 border-b border-white/80">
               <tr>
-                <th className="px-4 py-3">Invoice #</th>
-                <th className="px-4 py-3">Student</th>
-                <th className="px-4 py-3">Month</th>
-                <th className="px-4 py-3">Tuition</th>
-                <th className="px-4 py-3">Meals/Transport</th>
-                <th className="px-4 py-3">Total</th>
-                <th className="px-4 py-3">Status</th>
-                {user?.role === "ADMIN" && <th className="px-4 py-3 text-right">Action</th>}
+                <th className="px-5 py-3.5">Invoice #</th>
+                <th className="px-5 py-3.5">Student</th>
+                <th className="px-5 py-3.5">Month</th>
+                <th className="px-5 py-3.5">Tuition</th>
+                <th className="px-5 py-3.5">Meals/Transport</th>
+                <th className="px-5 py-3.5">Total</th>
+                <th className="px-5 py-3.5">Status</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-white/60">
               {invoices.map((inv) => (
-                <tr key={inv.id} className="hover:bg-amber-50/20">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">
+                <tr key={inv.id} className="hover:bg-white/45 transition-colors">
+                  <td className="px-5 py-3.5 font-mono text-xs font-bold text-slate-700">
                     {inv.invoice_number}
                   </td>
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-slate-900">{inv.child_name}</p>
+                  <td className="px-5 py-3.5">
+                    <p className="font-bold text-slate-900">{inv.child_name}</p>
                     <p className="text-xs text-slate-500">{inv.classroom_name}</p>
                   </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    <p>{inv.billing_month}</p>
-                    <p className="text-xs text-slate-400">Due {inv.due_date}</p>
+                  <td className="px-5 py-3.5 text-slate-700">
+                    <p className="font-medium">{inv.billing_month}</p>
+                    <p className="text-xs text-slate-500">Due {inv.due_date}</p>
                   </td>
-                  <td className="px-4 py-3 text-slate-700">{formatINR(inv.tuition_amount)}</td>
-                  <td className="px-4 py-3 text-slate-700">{formatINR(inv.meal_transport_amount)}</td>
-                  <td className="px-4 py-3 font-bold text-slate-900">{formatINR(inv.total_amount)}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-5 py-3.5 text-slate-700">{formatINR(inv.tuition_amount)}</td>
+                  <td className="px-5 py-3.5 text-slate-700">
+                    {formatINR(inv.meal_transport_amount)}
+                  </td>
+                  <td className="px-5 py-3.5 font-extrabold text-slate-900">
+                    {formatINR(inv.total_amount)}
+                  </td>
+                  <td className="px-5 py-3.5">
                     <StatusBadge value={inv.status} />
                     {inv.payment_method && (
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        via {inv.payment_method}
-                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">via {inv.payment_method}</p>
                     )}
                   </td>
-                  {user?.role === "ADMIN" && (
-                    <td className="px-4 py-3 text-right">
-                      {inv.status !== "PAID" ? (
-                        <button
-                          onClick={() => markPaid(inv.id, "UPI")}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Mark Paid (UPI)
-                        </button>
-                      ) : (
-                        <span className="text-xs text-emerald-700 font-medium">Settled</span>
-                      )}
-                    </td>
-                  )}
+                  <td className="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">
+                    {user?.role === "ADMIN" && inv.status !== "PAID" && (
+                      <button
+                        onClick={() => markPaid(inv.id, "UPI")}
+                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-xs"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Mark Paid (UPI)
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setReceiptInvoice(inv)}
+                      className="inline-flex items-center gap-1 rounded-xl bg-white/80 border border-white px-3 py-1.5 text-xs font-bold text-blue-900 hover:bg-white shadow-xs"
+                    >
+                      <Printer className="h-3.5 w-3.5 text-sky-600" />
+                      Receipt
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Printable Official School Fee Receipt Modal */}
+      {receiptInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-7 shadow-2xl border border-slate-200 space-y-5">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3">
+                <img
+                  src={SCHOOL_INFO.logoUrl}
+                  alt={SCHOOL_INFO.name}
+                  className="h-14 w-14 rounded-full object-cover border border-sky-100"
+                />
+                <div>
+                  <h3 className="font-extrabold text-slate-900">{SCHOOL_INFO.name}</h3>
+                  <p className="text-[11px] text-slate-500">{SCHOOL_INFO.address}</p>
+                  <p className="text-[11px] font-semibold text-blue-800">
+                    Contact: {SCHOOL_INFO.phones.join(", ")}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setReceiptInvoice(null)}
+                className="no-print rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between text-xs">
+              <div>
+                <p className="text-slate-400 uppercase font-bold">Fee Receipt</p>
+                <p className="font-mono font-bold text-slate-900 text-sm">
+                  {receiptInvoice.invoice_number}
+                </p>
+              </div>
+              <StatusBadge value={receiptInvoice.status} />
+            </div>
+
+            <div className="rounded-2xl bg-slate-50 p-4 text-xs space-y-1.5">
+              <p>
+                <strong>Student:</strong> {receiptInvoice.child_name} (
+                {receiptInvoice.classroom_name})
+              </p>
+              <p>
+                <strong>Parent / Guardian:</strong> {receiptInvoice.parent_name}
+              </p>
+              <p>
+                <strong>Billing Period:</strong> {receiptInvoice.billing_month} (Due:{" "}
+                {receiptInvoice.due_date})
+              </p>
+              {receiptInvoice.paid_date && (
+                <p>
+                  <strong>Paid On:</strong> {receiptInvoice.paid_date} via{" "}
+                  {receiptInvoice.payment_method}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between text-slate-600">
+                <span>Tuition Fee</span>
+                <span>{formatINR(receiptInvoice.tuition_amount)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Meals & Transport</span>
+                <span>{formatINR(receiptInvoice.meal_transport_amount)}</span>
+              </div>
+              <div className="flex justify-between font-extrabold text-slate-900 text-base border-t border-slate-200 pt-2">
+                <span>Total Amount</span>
+                <span>{formatINR(receiptInvoice.total_amount)}</span>
+              </div>
+            </div>
+
+            <div className="no-print flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setReceiptInvoice(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="glass-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Print Receipt
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

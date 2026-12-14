@@ -1,27 +1,29 @@
 import React from "react";
 
 const STATUS_STYLES: Record<string, string> = {
-  PRESENT: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  PAID: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  APPROVED: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  ACTIVE: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  LATE: "bg-amber-100 text-amber-800 border-amber-200",
-  PENDING: "bg-amber-100 text-amber-800 border-amber-200",
-  Half: "bg-amber-100 text-amber-800 border-amber-200",
-  ABSENT: "bg-rose-100 text-rose-800 border-rose-200",
-  OVERDUE: "bg-rose-100 text-rose-800 border-rose-200",
-  REJECTED: "bg-rose-100 text-rose-800 border-rose-200",
-  None: "bg-slate-100 text-slate-700 border-slate-200",
-  All: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  ADMIN: "bg-purple-100 text-purple-800 border-purple-200",
-  TEACHER: "bg-sky-100 text-sky-800 border-sky-200",
-  PARENT: "bg-orange-100 text-orange-800 border-orange-200",
+  PRESENT: "bg-emerald-500/15 text-emerald-800 border-emerald-300/60",
+  PAID: "bg-emerald-500/15 text-emerald-800 border-emerald-300/60",
+  APPROVED: "bg-emerald-500/15 text-emerald-800 border-emerald-300/60",
+  ACTIVE: "bg-emerald-500/15 text-emerald-800 border-emerald-300/60",
+  LATE: "bg-amber-500/15 text-amber-900 border-amber-300/70",
+  PENDING: "bg-amber-500/15 text-amber-900 border-amber-300/70",
+  Half: "bg-amber-500/15 text-amber-900 border-amber-300/70",
+  ABSENT: "bg-rose-500/15 text-rose-800 border-rose-300/70",
+  OVERDUE: "bg-rose-500/15 text-rose-800 border-rose-300/70",
+  REJECTED: "bg-rose-500/15 text-rose-800 border-rose-300/70",
+  None: "bg-slate-500/10 text-slate-700 border-slate-300/60",
+  All: "bg-emerald-500/15 text-emerald-800 border-emerald-300/60",
+  ADMIN: "bg-indigo-500/15 text-indigo-800 border-indigo-300/70",
+  TEACHER: "bg-sky-500/15 text-sky-800 border-sky-300/70",
+  PARENT: "bg-orange-500/15 text-orange-800 border-orange-300/70",
 };
 
 export const StatusBadge: React.FC<{ value: string }> = ({ value }) => {
-  const cls = STATUS_STYLES[value] || "bg-slate-100 text-slate-700 border-slate-200";
+  const cls = STATUS_STYLES[value] || "bg-slate-500/10 text-slate-700 border-slate-300/60";
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${cls}`}>
+    <span
+      className={`inline-flex items-center rounded-full border backdrop-blur-sm px-2.5 py-0.5 text-xs font-semibold shadow-xs ${cls}`}
+    >
       {value}
     </span>
   );

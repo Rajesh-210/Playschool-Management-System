@@ -3,22 +3,26 @@ import { CalendarCheck2 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
-import type { AttendanceRecord, Child } from "../types";
+import type { AttendanceRecord, Child, Classroom } from "../types";
 
 export const AttendancePage: React.FC = () => {
   const { user } = useAuth();
   const [selectedDate, setSelectedDate] = useState("2026-12-14");
+  const [roomFilter, setRoomFilter] = useState("ALL");
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [children, setChildren] = useState<Child[]>([]);
+  const [classrooms, setClassrooms] = useState<Classroom[]>([]);
   const [savingId, setSavingId] = useState<number | null>(null);
 
   const loadData = async (dateStr: string) => {
-    const [att, kids] = await Promise.all([
+    const [att, kids, rooms] = await Promise.all([
       apiRequest<AttendanceRecord[]>(`/attendance?target_date=${dateStr}`),
       apiRequest<Child[]>("/children"),
+      apiRequest<Classroom[]>("/classrooms"),
     ]);
     setRecords(att);
     setChildren(kids);
+    setClassrooms(rooms);
   };
 
   useEffect(() => {
@@ -27,10 +31,7 @@ export const AttendancePage: React.FC = () => {
 
   const canMark = user?.role === "ADMIN" || user?.role === "TEACHER";
 
-  const markStatus = async (
-    child: Child,
-    status: "PRESENT" | "ABSENT" | "LATE"
-  ) => {
+  const markStatus = async (child: Child, status: "PRESENT" | "ABSENT" | "LATE") => {
     setSavingId(child.id);
     const existing = records.find((r) => r.child_id === child.id);
     try {
@@ -52,72 +53,94 @@ export const AttendancePage: React.FC = () => {
     }
   };
 
+  const visibleChildren = children.filter(
+    (c) => roomFilter === "ALL" || String(c.classroom_id) === roomFilter
+  );
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Attendance & Check-In / Out</h2>
-          <p className="text-sm text-slate-500">
+          <h2 className="text-2xl font-extrabold text-slate-900">Attendance & Check-In / Out</h2>
+          <p className="text-sm text-slate-600">
             Track daily attendance, arrival times, and authorized drop-off/pick-up guardians.
           </p>
         </div>
-        <div className="flex items-center gap-2 bg-white border border-amber-200 rounded-xl px-3 py-1.5">
-          <CalendarCheck2 className="h-4 w-4 text-orange-500" />
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="text-sm font-medium text-slate-700 focus:outline-none"
-          />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={roomFilter}
+            onChange={(e) => setRoomFilter(e.target.value)}
+            className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+          >
+            <option value="ALL">All Classrooms</option>
+            {classrooms.map((r) => (
+              <option key={r.id} value={String(r.id)}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+          <div className="glass-input flex items-center gap-2 rounded-2xl px-3.5 py-2">
+            <CalendarCheck2 className="h-4 w-4 text-sky-600" />
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="bg-transparent text-sm font-semibold text-slate-700 focus:outline-none"
+            />
+          </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-amber-100 overflow-hidden shadow-xs">
+      <div className="glass-panel rounded-3xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-amber-50/70 text-xs uppercase text-slate-500 border-b border-amber-100">
+            <thead className="bg-white/60 text-xs font-bold uppercase text-slate-500 border-b border-white/80">
               <tr>
-                <th className="px-4 py-3">Student</th>
-                <th className="px-4 py-3">Classroom</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Check-In / Out</th>
-                <th className="px-4 py-3">Dropped / Picked Up By</th>
-                {canMark && <th className="px-4 py-3 text-right">Quick Mark</th>}
+                <th className="px-5 py-3.5">Student</th>
+                <th className="px-5 py-3.5">Classroom</th>
+                <th className="px-5 py-3.5">Status</th>
+                <th className="px-5 py-3.5">Check-In / Out</th>
+                <th className="px-5 py-3.5">Dropped / Picked Up By</th>
+                {canMark && <th className="px-5 py-3.5 text-right">Quick Mark</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {children.map((child) => {
+            <tbody className="divide-y divide-white/60">
+              {visibleChildren.map((child) => {
                 const rec = records.find((r) => r.child_id === child.id);
                 return (
-                  <tr key={child.id} className="hover:bg-amber-50/20">
-                    <td className="px-4 py-3 font-semibold text-slate-900">
+                  <tr key={child.id} className="hover:bg-white/45 transition-colors">
+                    <td className="px-5 py-3.5 font-bold text-slate-900">
                       {child.first_name} {child.last_name}
                     </td>
-                    <td className="px-4 py-3 text-slate-600">{child.classroom_name}</td>
-                    <td className="px-4 py-3">
-                      {rec ? <StatusBadge value={rec.status} /> : <span className="text-xs text-slate-400">Not Marked</span>}
+                    <td className="px-5 py-3.5 text-slate-700 font-medium">{child.classroom_name}</td>
+                    <td className="px-5 py-3.5">
+                      {rec ? (
+                        <StatusBadge value={rec.status} />
+                      ) : (
+                        <span className="text-xs text-slate-400">Not Marked</span>
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
+                    <td className="px-5 py-3.5 text-xs text-slate-600">
                       {rec && rec.check_in_time
                         ? `${rec.check_in_time}${rec.check_out_time ? ` → ${rec.check_out_time}` : ""}`
                         : "—"}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
+                    <td className="px-5 py-3.5 text-xs text-slate-600">
                       {rec && rec.dropped_by
                         ? `${rec.dropped_by}${rec.picked_up_by ? ` / ${rec.picked_up_by}` : ""}`
                         : "—"}
                     </td>
                     {canMark && (
-                      <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                      <td className="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
                         {(["PRESENT", "LATE", "ABSENT"] as const).map((st) => (
                           <button
                             key={st}
                             disabled={savingId === child.id}
                             onClick={() => markStatus(child, st)}
-                            className={`rounded-lg px-2.5 py-1 text-xs font-semibold border transition ${
+                            className={`rounded-xl px-2.5 py-1 text-xs font-bold border transition ${
                               rec?.status === st
-                                ? "bg-slate-900 text-white border-slate-900"
-                                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                                ? "glass-btn-primary"
+                                : "bg-white/75 text-slate-700 border-white hover:bg-white"
                             }`}
                           >
                             {st}

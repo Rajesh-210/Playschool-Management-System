@@ -48,7 +48,7 @@ def test_health_endpoint(client: TestClient):
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
-    headers = _login(client, "admin@littlebloom.edu")
+    headers = _login(client, "admin@eduvedha.edu")
     stats = client.get("/api/v1/dashboard/stats", headers=headers)
     assert stats.status_code == 200
     body = stats.json()
@@ -96,7 +96,7 @@ def test_parent_scope_isolation(client: TestClient):
 
 
 def test_teacher_attendance_and_daily_log(client: TestClient):
-    headers = _login(client, "ananya.teacher@littlebloom.edu")
+    headers = _login(client, "ananya.teacher@eduvedha.edu")
     att = client.post(
         "/api/v1/attendance",
         headers=headers,
@@ -145,7 +145,7 @@ def test_admin_fee_payment_and_leave_approval(client: TestClient):
     assert leave_res.status_code == 201
     leave_id = leave_res.json()["id"]
 
-    admin_headers = _login(client, "admin@littlebloom.edu")
+    admin_headers = _login(client, "admin@eduvedha.edu")
     approved = client.patch(
         f"/api/v1/leaves/{leave_id}/status",
         headers=admin_headers,

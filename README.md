@@ -1,6 +1,6 @@
-# LittleBloom Playschool Management System
+# Edu Vedha International Play School — Management System
 
-Fullstack Playschool Management System built with **FastAPI (Python)**, **React (TypeScript + Tailwind CSS)**, and **PostgreSQL**, containerized into **3 Docker services** (`frontend`, `backend`, `postgres`).
+Fullstack Playschool Management System for **Edu Vedha International Play School** (*Sama Nagar, Saheb Nagar, Kalan, Vanasthalipuram, Hyderabad-500070, Telangana* | Contact: `9666464601`, `9666464689`), built with **FastAPI (Python)**, **React (TypeScript + Tailwind CSS)**, and **PostgreSQL**, containerized into **3 Docker services** (`frontend`, `backend`, `postgres`).
 
 ## Architecture
 
@@ -23,9 +23,9 @@ docker compose up --build -d
 
 | Role | Name | Email |
 | :--- | :--- | :--- |
-| **Admin / Principal** | Meera Nair | `admin@littlebloom.edu` |
-| **Teacher** | Ananya Sharma | `ananya.teacher@littlebloom.edu` |
-| **Teacher** | Priya Verma | `priya.teacher@littlebloom.edu` |
+| **Admin / Principal** | Meera Nair | `admin@eduvedha.edu` |
+| **Teacher** | Ananya Sharma | `ananya.teacher@eduvedha.edu` |
+| **Teacher** | Priya Verma | `priya.teacher@eduvedha.edu` |
 | **Parent** | Rajesh Kumar | `rajesh.parent@example.com` |
 | **Parent** | Sneha Patel | `sneha.parent@example.com` |
 

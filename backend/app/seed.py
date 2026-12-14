@@ -24,6 +24,19 @@ SEED_TODAY = date(2026, 12, 14)
 def seed_database(db: Session) -> None:
     """Populate initial demo data if the database has no users yet."""
     if db.scalar(select(User.id).limit(1)) is not None:
+        legacy_map = {
+            "admin@littlebloom.edu": "admin@eduvedha.edu",
+            "ananya.teacher@littlebloom.edu": "ananya.teacher@eduvedha.edu",
+            "priya.teacher@littlebloom.edu": "priya.teacher@eduvedha.edu",
+        }
+        changed = False
+        for old_email, new_email in legacy_map.items():
+            legacy_user = db.scalar(select(User).where(User.email == old_email))
+            if legacy_user and not db.scalar(select(User).where(User.email == new_email)):
+                legacy_user.email = new_email
+                changed = True
+        if changed:
+            db.commit()
         return
 
     demo_hash = hash_password(DEFAULT_DEMO_PASSWORD)
@@ -31,21 +44,21 @@ def seed_database(db: Session) -> None:
     users = [
         User(
             full_name="Meera Nair",
-            email="admin@littlebloom.edu",
-            phone="+91-9876500001",
+            email="admin@eduvedha.edu",
+            phone="+91-9666464601",
             role="ADMIN",
             password_hash=demo_hash,
         ),
         User(
             full_name="Ananya Sharma",
-            email="ananya.teacher@littlebloom.edu",
-            phone="+91-9876500002",
+            email="ananya.teacher@eduvedha.edu",
+            phone="+91-9666464689",
             role="TEACHER",
             password_hash=demo_hash,
         ),
         User(
             full_name="Priya Verma",
-            email="priya.teacher@littlebloom.edu",
+            email="priya.teacher@eduvedha.edu",
             phone="+91-9876500003",
             role="TEACHER",
             password_hash=demo_hash,
@@ -392,8 +405,8 @@ def seed_database(db: Session) -> None:
 
     announcements = [
         Announcement(
-            title="Winter Carnival & Sports Day",
-            message="Scheduled for Dec 20, 2026 from 10:00 AM to 1:00 PM at the main lawn. Parents and grandparents are warmly invited!",
+            title="Winter Carnival & Sports Day at Vanasthalipuram Campus",
+            message="Scheduled for Dec 20, 2026 from 10:00 AM to 1:00 PM at Edu Vedha International Play School, Sama Nagar. Parents and grandparents are warmly invited!",
             target_audience="ALL",
             created_by=admin.id,
         ),

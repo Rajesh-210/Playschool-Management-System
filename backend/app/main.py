@@ -36,8 +36,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    version="1.0.0",
-    description="Fullstack Playschool Management System API (INR billing, daily logs, attendance, admissions).",
+    version="2.0.0",
+    description="Edu Vedha International Play School Management System API (INR billing, daily logs, attendance, admissions).",
     lifespan=lifespan,
 )
 
@@ -56,6 +56,21 @@ def health_check() -> dict[str, str]:
     with SessionLocal() as db:
         db.execute(text("SELECT 1"))
     return {"status": "healthy", "database": "connected"}
+
+
+@app.get(f"{settings.api_v1_prefix}/school-info", tags=["School Info"])
+def get_school_info() -> dict[str, object]:
+    """Return official school profile, address, contacts, and links."""
+    return {
+        "name": "Edu Vedha International Play School",
+        "tagline": "Inspiring Minds, Shaping the Future",
+        "address": "Sama Nagar, Saheb Nagar, Kalan, Vanasthalipuram, Hyderabad-500070, Telangana",
+        "phones": ["9666464601", "9666464689"],
+        "instagram_url": "https://www.instagram.com/edu_vedha/",
+        "justdial_url": "https://www.justdial.com/Hyderabad/Edu-Vedha-International-Play-School-Vanasthalipuram/040PXX40-XX40-260508184104-N6P7_BZDET",
+        "rating": "4.8",
+        "programs": ["Playgroup", "Nursery", "LKG", "UKG"],
+    }
 
 
 api_prefix = settings.api_v1_prefix

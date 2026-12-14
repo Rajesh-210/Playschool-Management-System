@@ -61,17 +61,17 @@ export const DailyLogsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Daily Activity Diary</h2>
-          <p className="text-sm text-slate-500">
+          <h2 className="text-2xl font-extrabold text-slate-900">Daily Activity Diary</h2>
+          <p className="text-sm text-slate-600">
             Meals, naps, potty updates, mood, and classroom learning notes shared with parents.
           </p>
         </div>
         {canCreate && (
           <button
             onClick={() => setShowForm((s) => !s)}
-            className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+            className="glass-btn-primary inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-sm font-bold"
           >
             <Plus className="h-4 w-4" />
             {showForm ? "Close" : "Add Daily Report"}
@@ -80,13 +80,13 @@ export const DailyLogsPage: React.FC = () => {
       </div>
 
       {showForm && canCreate && (
-        <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-amber-200 p-5 space-y-4">
-          <h3 className="font-bold text-slate-900">Log Daily Activity</h3>
+        <form onSubmit={handleSubmit} className="glass-panel rounded-3xl p-6 space-y-4">
+          <h3 className="font-extrabold text-slate-900">Log Daily Activity</h3>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <select
               value={form.child_id}
               onChange={(e) => setForm({ ...form, child_id: Number(e.target.value) })}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             >
               {children.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -98,12 +98,12 @@ export const DailyLogsPage: React.FC = () => {
               type="date"
               value={form.log_date}
               onChange={(e) => setForm({ ...form, log_date: e.target.value })}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             />
             <select
               value={form.mood}
               onChange={(e) => setForm({ ...form, mood: e.target.value })}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             >
               <option value="Happy">Happy</option>
               <option value="Calm">Calm</option>
@@ -115,7 +115,7 @@ export const DailyLogsPage: React.FC = () => {
               onChange={(e) =>
                 setForm({ ...form, meal_status: e.target.value as "All" | "Half" | "None" })
               }
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             >
               <option value="All">Meals: All</option>
               <option value="Half">Meals: Half</option>
@@ -128,26 +128,26 @@ export const DailyLogsPage: React.FC = () => {
               placeholder="Meal notes (e.g. Ate fruit salad & idli)"
               value={form.meal_notes}
               onChange={(e) => setForm({ ...form, meal_notes: e.target.value })}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             />
             <input
               placeholder="Nap duration (e.g. 11:30 AM - 12:20 PM)"
               value={form.nap_duration}
               onChange={(e) => setForm({ ...form, nap_duration: e.target.value })}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             />
             <input
               placeholder="Potty / diaper status"
               value={form.potty_status}
               onChange={(e) => setForm({ ...form, potty_status: e.target.value })}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             />
             <input
               required
               placeholder="Activities summary (painting, rhymes, blocks...)"
               value={form.activities_summary}
               onChange={(e) => setForm({ ...form, activities_summary: e.target.value })}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             />
           </div>
 
@@ -156,13 +156,10 @@ export const DailyLogsPage: React.FC = () => {
             placeholder="Teacher notes for parents"
             value={form.teacher_notes}
             onChange={(e) => setForm({ ...form, teacher_notes: e.target.value })}
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
           />
 
-          <button
-            type="submit"
-            className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-          >
+          <button type="submit" className="glass-btn-primary rounded-2xl px-5 py-2.5 text-sm font-bold">
             Publish to Parent Diary
           </button>
         </form>
@@ -170,36 +167,46 @@ export const DailyLogsPage: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {logs.map((log) => (
-          <div key={log.id} className="bg-white rounded-2xl border border-amber-100 p-5 shadow-xs space-y-3">
+          <div key={log.id} className="glass-card rounded-3xl p-5 space-y-3">
             <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="font-bold text-slate-900 flex items-center gap-2">
-                  <BookOpenCheck className="h-4 w-4 text-orange-500" />
-                  {log.child_name}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {log.classroom_name} · {log.log_date} · Mood: <strong>{log.mood}</strong>
-                </p>
+              <div className="flex items-center gap-2.5">
+                <div className="icon-3d-badge h-9 w-9 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 text-white flex items-center justify-center shrink-0">
+                  <BookOpenCheck className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-slate-900">{log.child_name}</h3>
+                  <p className="text-xs text-slate-600">
+                    {log.classroom_name} · {log.log_date} · Mood: <strong>{log.mood}</strong>
+                  </p>
+                </div>
               </div>
               <div className="flex items-center gap-1.5">
-                <Utensils className="h-3.5 w-3.5 text-slate-400" />
+                <Utensils className="h-3.5 w-3.5 text-slate-500" />
                 <StatusBadge value={log.meal_status} />
               </div>
             </div>
 
             {log.allergies && log.allergies.toLowerCase() !== "none" && (
-              <div className="flex items-center gap-1.5 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800 bg-rose-500/15 border border-rose-300/70 rounded-2xl px-3 py-1.5">
                 <AlertTriangle className="h-3.5 w-3.5" /> Allergy: {log.allergies}
               </div>
             )}
 
-            <div className="text-xs text-slate-700 space-y-1.5">
-              <p><strong>Meals:</strong> {log.meal_notes || log.meal_status}</p>
-              <p><strong>Nap:</strong> {log.nap_duration || "—"}</p>
-              <p><strong>Potty / Diaper:</strong> {log.potty_status || "—"}</p>
-              <p><strong>Activities:</strong> {log.activities_summary || "—"}</p>
+            <div className="glass-subcard rounded-2xl p-3.5 text-xs text-slate-700 space-y-1.5">
+              <p>
+                <strong>Meals:</strong> {log.meal_notes || log.meal_status}
+              </p>
+              <p>
+                <strong>Nap:</strong> {log.nap_duration || "—"}
+              </p>
+              <p>
+                <strong>Potty / Diaper:</strong> {log.potty_status || "—"}
+              </p>
+              <p>
+                <strong>Activities:</strong> {log.activities_summary || "—"}
+              </p>
               {log.teacher_notes && (
-                <p className="rounded-xl bg-amber-50/70 border border-amber-100 p-2.5 text-slate-700 italic">
+                <p className="rounded-xl bg-white/75 border border-white p-2.5 text-slate-700 italic mt-1">
                   "{log.teacher_notes}"
                 </p>
               )}

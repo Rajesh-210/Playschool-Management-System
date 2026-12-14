@@ -16,8 +16,8 @@ const AppShell: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-slate-500">
-        Loading LittleBloom Playschool...
+      <div className="min-h-screen flex items-center justify-center text-slate-600 font-semibold">
+        Loading Edu Vedha International Play School...
       </div>
     );
   }

@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """Runtime settings for the Playschool API."""
 
-    app_name: str = "LittleBloom Playschool Management System"
+    app_name: str = "Edu Vedha International Play School"
     api_v1_prefix: str = "/api/v1"
     database_url: str = "sqlite:///./playschool.db"
     jwt_secret_key: str = "dev-secret-key-change-in-production"
