@@ -1,0 +1,30 @@
+"""Application configuration loaded from environment variables."""
+
+from functools import lru_cache
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime settings for the Playschool API."""
+
+    app_name: str = "LittleBloom Playschool Management System"
+    api_v1_prefix: str = "/api/v1"
+    database_url: str = "sqlite:///./playschool.db"
+    jwt_secret_key: str = "dev-secret-key-change-in-production"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 720
+    cors_origins: str = "http://localhost:3000,http://localhost:5173"
+    seed_on_startup: bool = True
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Parse comma-separated CORS origins."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached application settings."""
+    return Settings()

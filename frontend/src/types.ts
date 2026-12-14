@@ -1,0 +1,125 @@
+export type UserRole = "ADMIN" | "TEACHER" | "PARENT";
+
+export interface User {
+  id: number;
+  full_name: string;
+  email: string;
+  phone: string;
+  role: UserRole;
+  is_active: boolean;
+}
+
+export interface Classroom {
+  id: number;
+  name: string;
+  program_level: string;
+  age_group: string;
+  capacity: number;
+  lead_teacher_id: number | null;
+  lead_teacher_name: string | null;
+  enrolled_count: number;
+}
+
+export interface Child {
+  id: number;
+  first_name: string;
+  last_name: string;
+  date_of_birth: string;
+  gender: string;
+  blood_group: string;
+  allergies: string;
+  medical_notes: string;
+  emergency_contact_name: string;
+  emergency_contact_phone: string;
+  authorized_pickup_persons: string;
+  parent_id: number;
+  classroom_id: number;
+  status: string;
+  enrolled_on: string;
+  parent_name: string;
+  parent_phone: string;
+  classroom_name: string;
+  program_level: string;
+}
+
+export interface AttendanceRecord {
+  id: number;
+  child_id: number;
+  attendance_date: string;
+  status: "PRESENT" | "ABSENT" | "LATE";
+  check_in_time: string;
+  check_out_time: string;
+  dropped_by: string;
+  picked_up_by: string;
+  child_name: string;
+  classroom_id: number | null;
+  classroom_name: string;
+}
+
+export interface DailyLog {
+  id: number;
+  child_id: number;
+  log_date: string;
+  mood: string;
+  meal_status: "All" | "Half" | "None";
+  meal_notes: string;
+  nap_duration: string;
+  potty_status: string;
+  activities_summary: string;
+  teacher_notes: string;
+  child_name: string;
+  classroom_name: string;
+  allergies: string;
+}
+
+export interface FeeInvoice {
+  id: number;
+  invoice_number: string;
+  child_id: number;
+  child_name: string;
+  parent_name: string;
+  classroom_name: string;
+  billing_month: string;
+  tuition_amount: number;
+  meal_transport_amount: number;
+  total_amount: number;
+  due_date: string;
+  status: "PAID" | "PENDING" | "OVERDUE";
+  paid_date: string | null;
+  payment_method: string;
+}
+
+export interface Announcement {
+  id: number;
+  title: string;
+  message: string;
+  target_audience: string;
+  classroom_id: number | null;
+  created_at: string;
+  author_name: string;
+}
+
+export interface LeaveRequest {
+  id: number;
+  child_id: number;
+  start_date: string;
+  end_date: string;
+  reason: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  created_at: string;
+  child_name: string;
+  classroom_name: string;
+}
+
+export interface DashboardStats {
+  total_students: number;
+  total_classrooms: number;
+  present_today: number;
+  absent_today: number;
+  late_today: number;
+  attendance_rate: number;
+  pending_fees_inr: number;
+  collected_fees_inr: number;
+  pending_leave_requests: number;
+  total_announcements: number;
+}

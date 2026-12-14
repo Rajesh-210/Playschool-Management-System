@@ -1,0 +1,70 @@
+"""Role-aware dashboard statistics route."""
+
+from datetime import date
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.auth import get_current_user
+from app.database import get_db
+from app.models import Announcement, Attendance, Child, Classroom, FeeInvoice, LeaveRequest, User
+from app.schemas import DashboardStats
+from app.seed import SEED_TODAY
+
+router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+
+
+@router.get("/stats", response_model=DashboardStats)
+def get_dashboard_stats(
+    target_date: date | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> DashboardStats:
+    """Return key metrics scoped to the authenticated user's role."""
+    stats_date = target_date or SEED_TODAY
+
+    child_filter = []
+    if current_user.role == "PARENT":
+        child_ids = list(db.scalars(select(Child.id).where(Child.parent_id == current_user.id)).all())
+        child_filter.append(Child.id.in_(child_ids) if child_ids else Child.id == -1)
+    else:
+        child_ids = list(db.scalars(select(Child.id)).all())
+
+    total_students = db.scalar(select(func.count(Child.id)).where(*child_filter)) or 0
+    total_classrooms = db.scalar(select(func.count(Classroom.id))) or 0
+
+    att_scope = [Attendance.attendance_date == stats_date]
+    if current_user.role == "PARENT":
+        att_scope.append(Attendance.child_id.in_(child_ids) if child_ids else Attendance.child_id == -1)
+
+    att_rows = db.scalars(select(Attendance).where(*att_scope)).all()
+    present_today = sum(1 for a in att_rows if a.status == "PRESENT")
+    absent_today = sum(1 for a in att_rows if a.status == "ABSENT")
+    late_today = sum(1 for a in att_rows if a.status == "LATE")
+    attendance_rate = round(((present_today + late_today) / total_students) * 100, 1) if total_students else 0.0
+
+    inv_scope = []
+    leave_scope = [LeaveRequest.status == "PENDING"]
+    if current_user.role == "PARENT":
+        inv_scope.append(FeeInvoice.child_id.in_(child_ids) if child_ids else FeeInvoice.child_id == -1)
+        leave_scope.append(LeaveRequest.child_id.in_(child_ids) if child_ids else LeaveRequest.child_id == -1)
+
+    invoices = db.scalars(select(FeeInvoice).where(*inv_scope)).all()
+    pending_fees = sum(float(inv.total_amount) for inv in invoices if inv.status in {"PENDING", "OVERDUE"})
+    collected_fees = sum(float(inv.total_amount) for inv in invoices if inv.status == "PAID")
+
+    pending_leaves = db.scalar(select(func.count(LeaveRequest.id)).where(*leave_scope)) or 0
+    total_announcements = db.scalar(select(func.count(Announcement.id))) or 0
+
+    return DashboardStats(
+        total_students=total_students,
+        total_classrooms=total_classrooms,
+        present_today=present_today,
+        absent_today=absent_today,
+        late_today=late_today,
+        attendance_rate=attendance_rate,
+        pending_fees_inr=pending_fees,
+        collected_fees_inr=collected_fees,
+        pending_leave_requests=pending_leaves,
+        total_announcements=total_announcements,
+    )

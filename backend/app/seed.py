@@ -1,0 +1,428 @@
+"""Idempotent database seeder matching the approved Playschool dataset."""
+
+from datetime import date
+from decimal import Decimal
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import (
+    Announcement,
+    Attendance,
+    Child,
+    Classroom,
+    DailyLog,
+    FeeInvoice,
+    LeaveRequest,
+    User,
+)
+from app.security import hash_password
+
+DEFAULT_DEMO_PASSWORD = "Password123!"
+SEED_TODAY = date(2026, 12, 14)
+
+
+def seed_database(db: Session) -> None:
+    """Populate initial demo data if the database has no users yet."""
+    if db.scalar(select(User.id).limit(1)) is not None:
+        return
+
+    demo_hash = hash_password(DEFAULT_DEMO_PASSWORD)
+
+    users = [
+        User(
+            full_name="Meera Nair",
+            email="admin@littlebloom.edu",
+            phone="+91-9876500001",
+            role="ADMIN",
+            password_hash=demo_hash,
+        ),
+        User(
+            full_name="Ananya Sharma",
+            email="ananya.teacher@littlebloom.edu",
+            phone="+91-9876500002",
+            role="TEACHER",
+            password_hash=demo_hash,
+        ),
+        User(
+            full_name="Priya Verma",
+            email="priya.teacher@littlebloom.edu",
+            phone="+91-9876500003",
+            role="TEACHER",
+            password_hash=demo_hash,
+        ),
+        User(
+            full_name="Rajesh Kumar",
+            email="rajesh.parent@example.com",
+            phone="+91-9876501001",
+            role="PARENT",
+            password_hash=demo_hash,
+        ),
+        User(
+            full_name="Sneha Patel",
+            email="sneha.parent@example.com",
+            phone="+91-9876501002",
+            role="PARENT",
+            password_hash=demo_hash,
+        ),
+        User(
+            full_name="Vikram Reddy",
+            email="vikram.parent@example.com",
+            phone="+91-9876501003",
+            role="PARENT",
+            password_hash=demo_hash,
+        ),
+        User(
+            full_name="Divya Iyer",
+            email="divya.parent@example.com",
+            phone="+91-9876501004",
+            role="PARENT",
+            password_hash=demo_hash,
+        ),
+    ]
+    db.add_all(users)
+    db.flush()
+
+    admin, ananya, priya, rajesh, sneha, vikram, divya = users
+
+    sunshine = Classroom(
+        name="Sunshine Room",
+        program_level="Playgroup",
+        age_group="1.8 – 2.5 yrs",
+        capacity=12,
+        lead_teacher_id=ananya.id,
+    )
+    rainbow = Classroom(
+        name="Rainbow Room",
+        program_level="Nursery",
+        age_group="2.5 – 3.5 yrs",
+        capacity=15,
+        lead_teacher_id=ananya.id,
+    )
+    starlight = Classroom(
+        name="Starlight Room",
+        program_level="LKG",
+        age_group="3.5 – 4.5 yrs",
+        capacity=18,
+        lead_teacher_id=priya.id,
+    )
+    discovery = Classroom(
+        name="Discovery Room",
+        program_level="UKG",
+        age_group="4.5 – 5.5 yrs",
+        capacity=18,
+        lead_teacher_id=priya.id,
+    )
+    db.add_all([sunshine, rainbow, starlight, discovery])
+    db.flush()
+
+    aarav = Child(
+        first_name="Aarav",
+        last_name="Kumar",
+        date_of_birth=date(2023, 6, 15),
+        gender="Male",
+        blood_group="B+",
+        allergies="Peanuts",
+        medical_notes="Strict peanut-free snack policy; carries pediatric antihistamine.",
+        emergency_contact_name="Kavita Kumar",
+        emergency_contact_phone="+91-9876501099",
+        authorized_pickup_persons="Rajesh Kumar, Kavita Kumar",
+        parent_id=rajesh.id,
+        classroom_id=rainbow.id,
+        enrolled_on=date(2026, 6, 1),
+    )
+    diya = Child(
+        first_name="Diya",
+        last_name="Kumar",
+        date_of_birth=date(2024, 4, 10),
+        gender="Female",
+        blood_group="B+",
+        allergies="None",
+        medical_notes="",
+        emergency_contact_name="Kavita Kumar",
+        emergency_contact_phone="+91-9876501099",
+        authorized_pickup_persons="Rajesh Kumar, Kavita Kumar",
+        parent_id=rajesh.id,
+        classroom_id=sunshine.id,
+        enrolled_on=date(2026, 7, 15),
+    )
+    vivaan = Child(
+        first_name="Vivaan",
+        last_name="Patel",
+        date_of_birth=date(2022, 9, 22),
+        gender="Male",
+        blood_group="O+",
+        allergies="Lactose / Dairy",
+        medical_notes="Provide soy milk or dairy-free snacks only.",
+        emergency_contact_name="Amit Patel",
+        emergency_contact_phone="+91-9876501088",
+        authorized_pickup_persons="Sneha Patel, Amit Patel",
+        parent_id=sneha.id,
+        classroom_id=starlight.id,
+        enrolled_on=date(2026, 6, 1),
+    )
+    reyansh = Child(
+        first_name="Reyansh",
+        last_name="Reddy",
+        date_of_birth=date(2023, 2, 5),
+        gender="Male",
+        blood_group="A+",
+        allergies="None",
+        medical_notes="",
+        emergency_contact_name="Lakshmi Reddy",
+        emergency_contact_phone="+91-9876501077",
+        authorized_pickup_persons="Vikram Reddy, Lakshmi Reddy",
+        parent_id=vikram.id,
+        classroom_id=rainbow.id,
+        enrolled_on=date(2026, 6, 10),
+    )
+    anvi = Child(
+        first_name="Anvi",
+        last_name="Iyer",
+        date_of_birth=date(2021, 11, 18),
+        gender="Female",
+        blood_group="AB+",
+        allergies="Dust / Pollen",
+        medical_notes="Avoid dusty outdoor play on high-pollen days.",
+        emergency_contact_name="Karthik Iyer",
+        emergency_contact_phone="+91-9876501066",
+        authorized_pickup_persons="Divya Iyer, Karthik Iyer",
+        parent_id=divya.id,
+        classroom_id=discovery.id,
+        enrolled_on=date(2026, 6, 1),
+    )
+    kabir = Child(
+        first_name="Kabir",
+        last_name="Patel",
+        date_of_birth=date(2024, 1, 30),
+        gender="Male",
+        blood_group="O+",
+        allergies="None",
+        medical_notes="",
+        emergency_contact_name="Amit Patel",
+        emergency_contact_phone="+91-9876501088",
+        authorized_pickup_persons="Sneha Patel, Amit Patel",
+        parent_id=sneha.id,
+        classroom_id=sunshine.id,
+        enrolled_on=date(2026, 8, 1),
+    )
+    db.add_all([aarav, diya, vivaan, reyansh, anvi, kabir])
+    db.flush()
+
+    attendance_rows = [
+        Attendance(
+            child_id=aarav.id,
+            attendance_date=SEED_TODAY,
+            status="PRESENT",
+            check_in_time="08:55 AM",
+            check_out_time="12:45 PM",
+            dropped_by="Rajesh Kumar",
+            picked_up_by="Kavita Kumar",
+            marked_by=ananya.id,
+        ),
+        Attendance(
+            child_id=diya.id,
+            attendance_date=SEED_TODAY,
+            status="PRESENT",
+            check_in_time="08:55 AM",
+            check_out_time="12:45 PM",
+            dropped_by="Rajesh Kumar",
+            picked_up_by="Kavita Kumar",
+            marked_by=ananya.id,
+        ),
+        Attendance(
+            child_id=vivaan.id,
+            attendance_date=SEED_TODAY,
+            status="PRESENT",
+            check_in_time="09:10 AM",
+            check_out_time="01:00 PM",
+            dropped_by="Sneha Patel",
+            picked_up_by="Sneha Patel",
+            marked_by=priya.id,
+        ),
+        Attendance(
+            child_id=reyansh.id,
+            attendance_date=SEED_TODAY,
+            status="ABSENT",
+            marked_by=ananya.id,
+        ),
+        Attendance(
+            child_id=anvi.id,
+            attendance_date=SEED_TODAY,
+            status="LATE",
+            check_in_time="09:40 AM",
+            check_out_time="01:15 PM",
+            dropped_by="Divya Iyer",
+            picked_up_by="Karthik Iyer",
+            marked_by=priya.id,
+        ),
+        Attendance(
+            child_id=kabir.id,
+            attendance_date=SEED_TODAY,
+            status="PRESENT",
+            check_in_time="09:05 AM",
+            check_out_time="12:30 PM",
+            dropped_by="Sneha Patel",
+            picked_up_by="Sneha Patel",
+            marked_by=ananya.id,
+        ),
+    ]
+    db.add_all(attendance_rows)
+
+    logs = [
+        DailyLog(
+            child_id=aarav.id,
+            log_date=SEED_TODAY,
+            mood="Happy",
+            meal_status="All",
+            meal_notes="Ate full bowl of fruit salad & idli (peanut-free kitchen verified)",
+            nap_duration="11:30 AM - 12:20 PM (50 mins)",
+            potty_status="Used restroom independently twice",
+            activities_summary="Finger painting (Winter Tree), ABC phonics song, outdoor sandpit play",
+            teacher_notes="Aarav shared colors kindly with his table group today!",
+            logged_by=ananya.id,
+        ),
+        DailyLog(
+            child_id=diya.id,
+            log_date=SEED_TODAY,
+            mood="Calm",
+            meal_status="Half",
+            meal_notes="Finished banana, ate half portion of khichdi",
+            nap_duration="11:00 AM - 12:15 PM (75 mins)",
+            potty_status="Diaper changed at 10:15 AM and 12:25 PM",
+            activities_summary="Shape sorting blocks, sensory water play, story time",
+            teacher_notes="Settled in quickly after morning drop-off.",
+            logged_by=ananya.id,
+        ),
+        DailyLog(
+            child_id=vivaan.id,
+            log_date=SEED_TODAY,
+            mood="Happy",
+            meal_status="All",
+            meal_notes="Dairy-free vegetable pulao & apple slices",
+            nap_duration="11:45 AM - 12:30 PM (45 mins)",
+            potty_status="Independent restroom use",
+            activities_summary="Number counting 1-30, clay modeling, group rhyme circle",
+            teacher_notes="Very enthusiastic during puzzle time.",
+            logged_by=priya.id,
+        ),
+        DailyLog(
+            child_id=anvi.id,
+            log_date=SEED_TODAY,
+            mood="Happy",
+            meal_status="All",
+            meal_notes="Finished full tiffin of poha & orange wedges",
+            nap_duration="No nap (quiet reading time)",
+            potty_status="Independent",
+            activities_summary="Sight-word flashcards, craft origami, show-and-tell practice",
+            teacher_notes="Anvi helped arrange the classroom library neatly.",
+            logged_by=priya.id,
+        ),
+    ]
+    db.add_all(logs)
+
+    invoices = [
+        FeeInvoice(
+            invoice_number="INV-2026-1201",
+            child_id=aarav.id,
+            billing_month="Dec 2026",
+            tuition_amount=Decimal("5500.00"),
+            meal_transport_amount=Decimal("1500.00"),
+            total_amount=Decimal("7000.00"),
+            due_date=date(2026, 12, 10),
+            status="PAID",
+            paid_date=date(2026, 12, 5),
+            payment_method="UPI",
+        ),
+        FeeInvoice(
+            invoice_number="INV-2026-1202",
+            child_id=diya.id,
+            billing_month="Dec 2026",
+            tuition_amount=Decimal("5000.00"),
+            meal_transport_amount=Decimal("1000.00"),
+            total_amount=Decimal("6000.00"),
+            due_date=date(2026, 12, 10),
+            status="PAID",
+            paid_date=date(2026, 12, 5),
+            payment_method="UPI",
+        ),
+        FeeInvoice(
+            invoice_number="INV-2026-1203",
+            child_id=vivaan.id,
+            billing_month="Dec 2026",
+            tuition_amount=Decimal("6000.00"),
+            meal_transport_amount=Decimal("1500.00"),
+            total_amount=Decimal("7500.00"),
+            due_date=date(2026, 12, 10),
+            status="PENDING",
+        ),
+        FeeInvoice(
+            invoice_number="INV-2026-1204",
+            child_id=reyansh.id,
+            billing_month="Dec 2026",
+            tuition_amount=Decimal("5500.00"),
+            meal_transport_amount=Decimal("1500.00"),
+            total_amount=Decimal("7000.00"),
+            due_date=date(2026, 12, 10),
+            status="OVERDUE",
+        ),
+        FeeInvoice(
+            invoice_number="INV-2026-1205",
+            child_id=anvi.id,
+            billing_month="Dec 2026",
+            tuition_amount=Decimal("6500.00"),
+            meal_transport_amount=Decimal("1500.00"),
+            total_amount=Decimal("8000.00"),
+            due_date=date(2026, 12, 10),
+            status="PAID",
+            paid_date=date(2026, 12, 8),
+            payment_method="Card",
+        ),
+        FeeInvoice(
+            invoice_number="INV-2026-1206",
+            child_id=kabir.id,
+            billing_month="Dec 2026",
+            tuition_amount=Decimal("5000.00"),
+            meal_transport_amount=Decimal("1000.00"),
+            total_amount=Decimal("6000.00"),
+            due_date=date(2026, 12, 10),
+            status="PENDING",
+        ),
+    ]
+    db.add_all(invoices)
+
+    announcements = [
+        Announcement(
+            title="Winter Carnival & Sports Day",
+            message="Scheduled for Dec 20, 2026 from 10:00 AM to 1:00 PM at the main lawn. Parents and grandparents are warmly invited!",
+            target_audience="ALL",
+            created_by=admin.id,
+        ),
+        Announcement(
+            title="Rainbow Room Show & Tell",
+            message="Please send your child with their favorite storybook this Friday morning for our circle-time activity.",
+            target_audience="Rainbow Room",
+            classroom_id=rainbow.id,
+            created_by=ananya.id,
+        ),
+    ]
+    db.add_all(announcements)
+
+    leaves = [
+        LeaveRequest(
+            child_id=reyansh.id,
+            start_date=date(2026, 12, 14),
+            end_date=date(2026, 12, 15),
+            reason="Mild fever, visiting pediatrician.",
+            status="APPROVED",
+            reviewed_by=ananya.id,
+        ),
+        LeaveRequest(
+            child_id=vivaan.id,
+            start_date=date(2026, 12, 18),
+            end_date=date(2026, 12, 19),
+            reason="Family wedding out of town.",
+            status="PENDING",
+        ),
+    ]
+    db.add_all(leaves)
+    db.commit()

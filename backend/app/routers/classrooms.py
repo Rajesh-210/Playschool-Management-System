@@ -1,0 +1,67 @@
+"""Classroom management routes."""
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+
+from app.auth import get_current_user, require_roles
+from app.database import get_db
+from app.models import Classroom, User
+from app.schemas import ClassroomCreate, ClassroomOut
+
+router = APIRouter(prefix="/classrooms", tags=["Classrooms"])
+
+
+def _to_classroom_out(room: Classroom) -> ClassroomOut:
+    return ClassroomOut(
+        id=room.id,
+        name=room.name,
+        program_level=room.program_level,
+        age_group=room.age_group,
+        capacity=room.capacity,
+        lead_teacher_id=room.lead_teacher_id,
+        lead_teacher_name=room.lead_teacher.full_name if room.lead_teacher else None,
+        enrolled_count=len(room.children),
+    )
+
+
+@router.get("", response_model=list[ClassroomOut])
+def list_classrooms(
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> list[ClassroomOut]:
+    """List all classrooms with lead teacher and enrolled student count."""
+    rooms = db.scalars(
+        select(Classroom)
+        .options(joinedload(Classroom.lead_teacher), joinedload(Classroom.children))
+        .order_by(Classroom.id)
+    ).unique().all()
+    return [_to_classroom_out(room) for room in rooms]
+
+
+@router.post("", response_model=ClassroomOut, status_code=status.HTTP_201_CREATED)
+def create_classroom(
+    payload: ClassroomCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles("ADMIN")),
+) -> ClassroomOut:
+    """Create a new classroom (ADMIN only)."""
+    if db.scalar(select(Classroom).where(Classroom.name == payload.name.strip())):
+        raise HTTPException(status_code=400, detail="Classroom with this name already exists")
+
+    room = Classroom(
+        name=payload.name.strip(),
+        program_level=payload.program_level.strip(),
+        age_group=payload.age_group.strip(),
+        capacity=payload.capacity,
+        lead_teacher_id=payload.lead_teacher_id,
+    )
+    db.add(room)
+    db.commit()
+    db.refresh(room)
+    room = db.scalar(
+        select(Classroom)
+        .options(joinedload(Classroom.lead_teacher), joinedload(Classroom.children))
+        .where(Classroom.id == room.id)
+    )
+    return _to_classroom_out(room)

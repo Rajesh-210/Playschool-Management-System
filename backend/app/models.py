@@ -1,0 +1,184 @@
+"""SQLAlchemy ORM models for the Playschool Management System."""
+
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+
+
+def utc_now() -> datetime:
+    """Return timezone-aware UTC timestamp."""
+    return datetime.now(timezone.utc)
+
+
+class User(Base):
+    """System user: ADMIN, TEACHER, or PARENT."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(180), unique=True, index=True, nullable=False)
+    phone: Mapped[str] = mapped_column(String(30), nullable=False)
+    role: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # ADMIN, TEACHER, PARENT
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    children: Mapped[list["Child"]] = relationship("Child", back_populates="parent")
+    classrooms: Mapped[list["Classroom"]] = relationship("Classroom", back_populates="lead_teacher")
+
+
+class Classroom(Base):
+    """Age-group classroom / batch."""
+
+    __tablename__ = "classrooms"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    program_level: Mapped[str] = mapped_column(String(40), nullable=False)  # Playgroup, Nursery, LKG, UKG
+    age_group: Mapped[str] = mapped_column(String(40), nullable=False)
+    capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
+    lead_teacher_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+    lead_teacher: Mapped["User | None"] = relationship("User", back_populates="classrooms")
+    children: Mapped[list["Child"]] = relationship("Child", back_populates="classroom")
+
+
+class Child(Base):
+    """Enrolled student profile."""
+
+    __tablename__ = "children"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    first_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    last_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    date_of_birth: Mapped[date] = mapped_column(Date, nullable=False)
+    gender: Mapped[str] = mapped_column(String(20), nullable=False)
+    blood_group: Mapped[str] = mapped_column(String(10), nullable=False, default="O+")
+    allergies: Mapped[str] = mapped_column(String(255), nullable=False, default="None")
+    medical_notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    emergency_contact_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    emergency_contact_phone: Mapped[str] = mapped_column(String(30), nullable=False)
+    authorized_pickup_persons: Mapped[str] = mapped_column(String(255), nullable=False)
+    parent_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    classroom_id: Mapped[int] = mapped_column(ForeignKey("classrooms.id"), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="ACTIVE")
+    enrolled_on: Mapped[date] = mapped_column(Date, default=date.today, nullable=False)
+
+    parent: Mapped["User"] = relationship("User", back_populates="children")
+    classroom: Mapped["Classroom"] = relationship("Classroom", back_populates="children")
+    attendance_records: Mapped[list["Attendance"]] = relationship(
+        "Attendance", back_populates="child", cascade="all, delete-orphan"
+    )
+    daily_logs: Mapped[list["DailyLog"]] = relationship(
+        "DailyLog", back_populates="child", cascade="all, delete-orphan"
+    )
+    fee_invoices: Mapped[list["FeeInvoice"]] = relationship(
+        "FeeInvoice", back_populates="child", cascade="all, delete-orphan"
+    )
+    leave_requests: Mapped[list["LeaveRequest"]] = relationship(
+        "LeaveRequest", back_populates="child", cascade="all, delete-orphan"
+    )
+
+
+class Attendance(Base):
+    """Daily attendance & drop-off/pick-up record."""
+
+    __tablename__ = "attendance"
+    __table_args__ = (UniqueConstraint("child_id", "attendance_date", name="uq_child_attendance_date"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    child_id: Mapped[int] = mapped_column(ForeignKey("children.id"), nullable=False, index=True)
+    attendance_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PRESENT")  # PRESENT, ABSENT, LATE
+    check_in_time: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    check_out_time: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    dropped_by: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    picked_up_by: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    marked_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+    child: Mapped["Child"] = relationship("Child", back_populates="attendance_records")
+
+
+class DailyLog(Base):
+    """Daily activity report shared with parents."""
+
+    __tablename__ = "daily_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    child_id: Mapped[int] = mapped_column(ForeignKey("children.id"), nullable=False, index=True)
+    log_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    mood: Mapped[str] = mapped_column(String(30), nullable=False, default="Happy")
+    meal_status: Mapped[str] = mapped_column(String(30), nullable=False, default="All")  # All, Half, None
+    meal_notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    nap_duration: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    potty_status: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    activities_summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    teacher_notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    logged_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+    child: Mapped["Child"] = relationship("Child", back_populates="daily_logs")
+
+
+class FeeInvoice(Base):
+    """Monthly tuition & ancillary fee invoice in INR."""
+
+    __tablename__ = "fee_invoices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    invoice_number: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
+    child_id: Mapped[int] = mapped_column(ForeignKey("children.id"), nullable=False, index=True)
+    billing_month: Mapped[str] = mapped_column(String(40), nullable=False)
+    tuition_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    meal_transport_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    due_date: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING")  # PAID, PENDING, OVERDUE
+    paid_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    payment_method: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+
+    child: Mapped["Child"] = relationship("Child", back_populates="fee_invoices")
+
+
+class Announcement(Base):
+    """School-wide or classroom-specific notice."""
+
+    __tablename__ = "announcements"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    target_audience: Mapped[str] = mapped_column(String(80), nullable=False, default="ALL")
+    classroom_id: Mapped[int | None] = mapped_column(ForeignKey("classrooms.id"), nullable=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class LeaveRequest(Base):
+    """Parent-submitted student absence/leave request."""
+
+    __tablename__ = "leave_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    child_id: Mapped[int] = mapped_column(ForeignKey("children.id"), nullable=False, index=True)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING")  # PENDING, APPROVED, REJECTED
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    child: Mapped["Child"] = relationship("Child", back_populates="leave_requests")
