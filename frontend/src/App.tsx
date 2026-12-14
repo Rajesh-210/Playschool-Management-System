@@ -30,7 +30,7 @@ const AppShell: React.FC = () => {
 
   return (
     <Layout activeTab={activeTab} onSelectTab={setActiveTab}>
-      {activeTab === "dashboard" && <DashboardPage />}
+      {activeTab === "dashboard" && <DashboardPage onNavigate={setActiveTab} />}
       {activeTab === "students" && <StudentsPage />}
       {activeTab === "classrooms" && <ClassroomsPage />}
       {activeTab === "attendance" && <AttendancePage />}

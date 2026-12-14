@@ -4,6 +4,8 @@ import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import type { Classroom, User } from "../types";
 
+const POD_CLASSES = ["pod-amber", "pod-sky", "pod-violet", "pod-emerald"];
+
 export const ClassroomsPage: React.FC = () => {
   const { user } = useAuth();
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
@@ -114,39 +116,40 @@ export const ClassroomsPage: React.FC = () => {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {classrooms.map((room) => {
+        {classrooms.map((room, idx) => {
           const pct = Math.min(100, Math.round((room.enrolled_count / room.capacity) * 100));
+          const podClass = POD_CLASSES[idx % POD_CLASSES.length];
           return (
-            <div key={room.id} className="glass-card rounded-3xl p-5 space-y-4">
+            <div key={room.id} className={`${podClass} rounded-[1.8rem] p-5 text-white space-y-4`}>
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="icon-3d-badge h-11 w-11 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 text-white flex items-center justify-center">
+                  <div className="h-11 w-11 rounded-2xl bg-white/25 border border-white/40 text-white flex items-center justify-center">
                     <Building2 className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="font-extrabold text-slate-900">{room.name}</h3>
-                    <p className="text-xs font-medium text-slate-600">
+                    <h3 className="font-extrabold text-lg">{room.name}</h3>
+                    <p className="text-xs font-medium text-white/90">
                       {room.program_level} · Age {room.age_group}
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full bg-sky-500/15 border border-sky-300/70 px-3 py-0.5 text-xs font-bold text-blue-900">
+                <span className="rounded-full bg-white/25 border border-white/40 px-3 py-0.5 text-xs font-bold text-white">
                   {room.lead_teacher_name || "Unassigned"}
                 </span>
               </div>
 
-              <div className="glass-subcard rounded-2xl p-3">
-                <div className="flex items-center justify-between text-xs text-slate-700 mb-2">
+              <div className="rounded-2xl bg-white/18 border border-white/30 p-3.5">
+                <div className="flex items-center justify-between text-xs text-white mb-2">
                   <span className="flex items-center gap-1.5 font-semibold">
-                    <Users className="h-3.5 w-3.5 text-sky-600" /> Enrolled Students
+                    <Users className="h-3.5 w-3.5" /> Enrolled Students
                   </span>
-                  <span className="font-extrabold text-blue-900">
+                  <span className="font-extrabold">
                     {room.enrolled_count} / {room.capacity} ({pct}%)
                   </span>
                 </div>
-                <div className="h-2.5 rounded-full bg-white/80 border border-white overflow-hidden">
+                <div className="h-2.5 rounded-full bg-white/25 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-600"
+                    className="h-full rounded-full bg-white"
                     style={{ width: `${pct}%` }}
                   />
                 </div>

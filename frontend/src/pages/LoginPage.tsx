@@ -1,56 +1,68 @@
 import React, { useState } from "react";
 import {
-  Award,
+  ArrowRight,
   CalendarHeart,
-  ChevronDown,
-  ChevronUp,
   ExternalLink,
+  Eye,
+  EyeOff,
   Instagram,
   Lock,
   Mail,
   MapPin,
   Phone,
-  ShieldCheck,
   Star,
-  UserCheck,
-  Users,
   X,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { SCHOOL_INFO } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
+import type { UserRole } from "../types";
 
-const PORTAL_PRESETS = [
+const ROLE_TABS: {
+  role: UserRole;
+  label: string;
+  email: string;
+  password: string;
+  person: string;
+}[] = [
   {
-    label: "Principal / Admin",
-    name: "Meera Nair",
+    role: "ADMIN",
+    label: "Admin",
     email: "admin@eduvedha.edu",
     password: "Password123!",
-    icon: ShieldCheck,
+    person: "Meera Nair",
   },
   {
-    label: "Class Teacher",
-    name: "Ananya Sharma",
+    role: "TEACHER",
+    label: "Teacher",
     email: "ananya.teacher@eduvedha.edu",
     password: "Password123!",
-    icon: UserCheck,
+    person: "Ananya Sharma",
   },
   {
+    role: "PARENT",
     label: "Parent",
-    name: "Rajesh Kumar",
     email: "rajesh.parent@example.com",
     password: "Password123!",
-    icon: Users,
+    person: "Rajesh Kumar",
   },
 ];
 
+const PROGRAM_BADGE_STYLES: Record<string, string> = {
+  Playgroup: "bg-sky-400/30 border-sky-200/70 text-white",
+  Nursery: "bg-emerald-400/30 border-emerald-200/70 text-white",
+  LKG: "bg-violet-400/30 border-violet-200/70 text-white",
+  UKG: "bg-amber-400/30 border-amber-200/70 text-white",
+};
+
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
+  const [selectedRole, setSelectedRole] = useState<UserRole>("PARENT");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [showQuickAccess, setShowQuickAccess] = useState(false);
 
   const [showEnquiryModal, setShowEnquiryModal] = useState(false);
   const [enquirySuccess, setEnquirySuccess] = useState("");
@@ -66,6 +78,8 @@ export const LoginPage: React.FC = () => {
     notes: "",
   });
 
+  const activePreset = ROLE_TABS.find((t) => t.role === selectedRole) || ROLE_TABS[0];
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -79,13 +93,13 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handlePresetLogin = async (presetEmail: string, presetPassword: string) => {
-    setEmail(presetEmail);
-    setPassword(presetPassword);
+  const handleQuickFillAndSignIn = async () => {
+    setEmail(activePreset.email);
+    setPassword(activePreset.password);
     setError("");
     setSubmitting(true);
     try {
-      await login(presetEmail, presetPassword);
+      await login(activePreset.email, activePreset.password);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed");
     } finally {
@@ -121,85 +135,107 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center p-4 md:p-8 overflow-hidden">
-      <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left School Showcase Glass Card */}
-        <div className="lg:col-span-7 glass-panel rounded-[2rem] p-7 md:p-9 flex flex-col justify-between gap-6">
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 border border-white px-3.5 py-1 text-xs font-bold text-blue-900 shadow-xs">
-                <Award className="h-3.5 w-3.5 text-sky-600" />
-                Campus Management & Parent Portal
-              </span>
-              <a
-                href={SCHOOL_INFO.justdialUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/25 border border-amber-300/70 px-3 py-1 text-xs font-bold text-amber-950 hover:bg-amber-400/35 transition"
-              >
-                <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
-                {SCHOOL_INFO.rating}★ Rated on Justdial
-              </a>
-            </div>
+    <div className="relative min-h-screen flex flex-col justify-between p-4 md:p-6 overflow-hidden">
+      {/* Top Minimal Brand Bar */}
+      <header className="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 py-1">
+        <div className="flex items-center gap-2.5 glass-panel rounded-full px-3.5 py-1.5">
+          <img
+            src={SCHOOL_INFO.logoUrl}
+            alt={SCHOOL_INFO.shortName}
+            className="h-7 w-7 rounded-full object-cover"
+          />
+          <span className="text-xs font-extrabold text-slate-900">{SCHOOL_INFO.shortName}</span>
+        </div>
+        <div className="flex items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              setEnquirySuccess("");
+              setEnquiryError("");
+              setShowEnquiryModal(true);
+            }}
+            className="glass-panel rounded-full px-3.5 py-1.5 font-bold text-blue-900 hover:bg-white/90 transition"
+          >
+            Admissions
+          </button>
+          <a
+            href={`tel:${SCHOOL_INFO.phones[0]}`}
+            className="glass-panel rounded-full px-3.5 py-1.5 font-bold text-slate-800 hover:bg-white/90 transition"
+          >
+            {SCHOOL_INFO.phones[0]}
+          </a>
+          <a
+            href={SCHOOL_INFO.instagramUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="glass-panel rounded-full px-3.5 py-1.5 font-bold text-pink-700 hover:bg-white/90 transition inline-flex items-center gap-1"
+          >
+            <Instagram className="h-3.5 w-3.5" />
+            {SCHOOL_INFO.instagramHandle}
+          </a>
+        </div>
+      </header>
 
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
-              <div className="logo-3d-medallion h-28 w-28 rounded-full p-1 shrink-0 overflow-hidden">
+      {/* Main Split 3D Glass Card */}
+      <div className="relative max-w-5xl w-full mx-auto my-6">
+        {/* Decorative floating 3D glass bubbles */}
+        <div className="pointer-events-none hidden md:block glass-bubble animate-float-slow h-16 w-16 rounded-full absolute -bottom-5 -left-6 z-20" />
+        <div className="pointer-events-none hidden md:block glass-bubble animate-float-slow h-12 w-12 rounded-2xl rotate-12 top-10 -right-5 absolute z-20" />
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-[2.2rem] overflow-visible">
+          {/* Left Royal-Blue Frosted 3D Showcase */}
+          <div className="lg:col-span-6 glass-royal rounded-[2.2rem] lg:rounded-r-none p-7 md:p-10 text-white flex flex-col justify-between gap-6 z-10">
+            <div className="flex flex-col items-center text-center space-y-4">
+              {/* Exact School Logo Medallion (unchanged) */}
+              <div className="logo-3d-medallion h-28 w-28 rounded-full p-1 overflow-hidden">
                 <img
                   src={SCHOOL_INFO.logoUrl}
                   alt={SCHOOL_INFO.name}
                   className="h-full w-full rounded-full object-cover"
                 />
               </div>
-              <div className="space-y-2">
-                <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
+
+              <div className="space-y-1.5">
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight">
                   {SCHOOL_INFO.name}
                 </h1>
-                <p className="text-sm md:text-base font-semibold text-sky-800">
-                  “{SCHOOL_INFO.tagline}”
+                <p className="text-sm font-medium text-sky-100">
+                  {SCHOOL_INFO.tagline}
                 </p>
-                <div className="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
-                  {SCHOOL_INFO.programs.map((prog) => (
-                    <span
-                      key={prog}
-                      className="rounded-xl bg-white/85 border border-white px-3 py-1 text-xs font-bold text-blue-900 shadow-xs"
-                    >
-                      {prog}
-                    </span>
-                  ))}
-                </div>
+              </div>
+
+              <a
+                href={SCHOOL_INFO.justdialUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/18 border border-white/35 px-4 py-1 text-sm font-extrabold text-white shadow-sm hover:bg-white/25 transition"
+              >
+                <span>{SCHOOL_INFO.rating}</span>
+                <Star className="h-4 w-4 fill-amber-300 text-amber-300" />
+                <span className="text-xs font-semibold text-sky-100">Justdial</span>
+                <ExternalLink className="h-3 w-3 text-sky-200" />
+              </a>
+
+              <div className="flex flex-wrap justify-center gap-2 pt-1">
+                {SCHOOL_INFO.programs.map((prog) => (
+                  <span
+                    key={prog}
+                    className={`rounded-full border px-3.5 py-1 text-xs font-bold backdrop-blur-sm ${
+                      PROGRAM_BADGE_STYLES[prog] || "bg-white/20 border-white/40 text-white"
+                    }`}
+                  >
+                    {prog}
+                  </span>
+                ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="glass-subcard rounded-2xl p-3.5">
-                <p className="text-xs font-bold text-blue-900">Child Safety First</p>
-                <p className="text-[11px] text-slate-600 mt-1">
-                  Allergy alerts, verified drop-off & authorized pickup tracking.
-                </p>
-              </div>
-              <div className="glass-subcard rounded-2xl p-3.5">
-                <p className="text-xs font-bold text-blue-900">Daily Parent Diary</p>
-                <p className="text-[11px] text-slate-600 mt-1">
-                  Meals, naps, classroom activities, and teacher updates in real time.
-                </p>
-              </div>
-              <div className="glass-subcard rounded-2xl p-3.5">
-                <p className="text-xs font-bold text-blue-900">Transparent Billing</p>
-                <p className="text-[11px] text-slate-600 mt-1">
-                  INR fee invoices, UPI tracking, and instant printable receipts.
-                </p>
-              </div>
-            </div>
+            <div className="space-y-4 text-center">
+              <p className="flex items-center justify-center gap-1.5 text-xs text-sky-100">
+                <MapPin className="h-4 w-4 text-sky-200 shrink-0" />
+                <span>{SCHOOL_INFO.address}</span>
+              </p>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 glass-subcard rounded-2xl p-4">
-              <div>
-                <p className="text-xs font-extrabold text-slate-900">
-                  Admissions Open for 2026–27
-                </p>
-                <p className="text-[11px] text-slate-600">
-                  Schedule a campus tour at Vanasthalipuram for Playgroup, Nursery, LKG & UKG.
-                </p>
-              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -207,158 +243,135 @@ export const LoginPage: React.FC = () => {
                   setEnquiryError("");
                   setShowEnquiryModal(true);
                 }}
-                className="glass-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold shrink-0"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-white/18 border border-white/40 px-5 py-3 text-sm font-bold text-white shadow-lg hover:bg-white/28 transition"
               >
-                <CalendarHeart className="h-4 w-4" />
-                Apply / Book Visit
+                <CalendarHeart className="h-4 w-4 text-sky-200" />
+                Book a Campus Visit
+                <ArrowRight className="h-4 w-4" />
               </button>
-            </div>
-          </div>
 
-          <div className="glass-subcard rounded-2xl p-4 space-y-2.5 text-xs text-slate-700">
-            <p className="flex items-start gap-2">
-              <MapPin className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" />
-              <span className="font-medium">{SCHOOL_INFO.address}</span>
-            </p>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap justify-center gap-2 text-[11px] text-sky-100">
                 {SCHOOL_INFO.phones.map((ph) => (
                   <a
                     key={ph}
                     href={`tel:${ph}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/85 border border-white px-3 py-1.5 font-bold text-blue-900 shadow-xs hover:bg-white"
+                    className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2.5 py-1 hover:bg-white/22"
                   >
-                    <Phone className="h-3.5 w-3.5 text-sky-600" />
-                    +91 {ph}
+                    <Phone className="h-3 w-3" /> +91 {ph}
                   </a>
                 ))}
               </div>
-              <div className="flex items-center gap-3">
-                <a
-                  href={SCHOOL_INFO.instagramUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-bold text-pink-700 hover:underline"
-                >
-                  <Instagram className="h-3.5 w-3.5" />
-                  {SCHOOL_INFO.instagramHandle}
-                </a>
-                <a
-                  href={SCHOOL_INFO.justdialUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-bold text-blue-700 hover:underline"
-                >
-                  Justdial <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
             </div>
           </div>
-        </div>
 
-        {/* Right 3D Glass Login Form */}
-        <div className="lg:col-span-5 glass-panel rounded-[2rem] p-7 md:p-9 flex flex-col justify-center">
-          <div className="mb-6">
-            <h2 className="text-xl font-extrabold text-slate-900">Portal Sign In</h2>
-            <p className="text-xs text-slate-600 mt-1">
-              Sign in with your school admin, teacher, or parent credentials.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1.5">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="h-4 w-4 text-sky-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="glass-input w-full rounded-2xl pl-10 pr-4 py-2.5 text-sm text-slate-900"
-                  placeholder="name@eduvedha.edu"
-                />
-              </div>
+          {/* Right Frosted-White 3D Login Form */}
+          <div className="lg:col-span-6 glass-panel rounded-[2.2rem] lg:rounded-l-none p-7 md:p-10 flex flex-col justify-center">
+            <div className="text-center mb-6">
+              <h2 className="text-2xl font-extrabold text-slate-900">Welcome Back</h2>
+              <p className="text-xs text-slate-600 mt-1">
+                Please enter your details to sign in
+              </p>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="h-4 w-4 text-sky-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="glass-input w-full rounded-2xl pl-10 pr-4 py-2.5 text-sm text-slate-900"
-                  placeholder="Enter your password"
-                />
-              </div>
+            {/* Segmented Role Tabs */}
+            <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-slate-900/5 border border-white/80 mb-6">
+              {ROLE_TABS.map((tab) => {
+                const active = selectedRole === tab.role;
+                return (
+                  <button
+                    key={tab.role}
+                    type="button"
+                    onClick={() => setSelectedRole(tab.role)}
+                    className={`rounded-xl py-2 text-xs font-bold transition-all ${
+                      active
+                        ? "glass-btn-primary"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
 
-            {error && (
-              <div className="rounded-2xl bg-rose-500/15 border border-rose-300/70 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
-                {error}
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Email Address
+                </label>
+                <div className="relative">
+                  <Mail className="h-4 w-4 text-sky-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="glass-input w-full rounded-2xl pl-10 pr-4 py-2.5 text-sm text-slate-900"
+                    placeholder={activePreset.email}
+                  />
+                </div>
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="glass-btn-primary w-full rounded-2xl py-3 text-sm font-bold disabled:opacity-60"
-            >
-              {submitting ? "Signing in..." : "Sign In to Campus Portal"}
-            </button>
-          </form>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="h-4 w-4 text-sky-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="glass-input w-full rounded-2xl pl-10 pr-10 py-2.5 text-sm text-slate-900"
+                    placeholder="Enter your password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
 
-          <div className="mt-6 pt-4 border-t border-white/60">
-            <button
-              type="button"
-              onClick={() => setShowQuickAccess((prev) => !prev)}
-              className="w-full flex items-center justify-between text-xs font-semibold text-slate-600 hover:text-blue-900 transition"
-            >
-              <span>Quick Role Portal Access</span>
-              {showQuickAccess ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
+              {error && (
+                <div className="rounded-2xl bg-rose-500/15 border border-rose-300/70 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+                  {error}
+                </div>
               )}
-            </button>
 
-            {showQuickAccess && (
-              <div className="mt-3 space-y-2">
-                {PORTAL_PRESETS.map((preset) => {
-                  const Icon = preset.icon;
-                  return (
-                    <button
-                      key={preset.email}
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => handlePresetLogin(preset.email, preset.password)}
-                      className="glass-subcard w-full flex items-center justify-between rounded-xl px-3 py-2 text-left hover:bg-white/85 transition"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <Icon className="h-4 w-4 text-sky-600 shrink-0" />
-                        <div>
-                          <p className="text-xs font-bold text-slate-900">{preset.label}</p>
-                          <p className="text-[11px] text-slate-500">
-                            {preset.name} · {preset.email}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="text-xs font-bold text-blue-700">Enter →</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="glass-btn-primary w-full rounded-2xl py-3 text-sm font-bold disabled:opacity-60"
+              >
+                {submitting ? "Signing in..." : "Sign In"}
+              </button>
+            </form>
+
+            <div className="mt-5 pt-4 border-t border-white/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-600">
+                Quick {activePreset.label} sign in ({activePreset.person}):
+              </span>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleQuickFillAndSignIn}
+                className="font-extrabold text-blue-700 hover:text-blue-900 hover:underline"
+              >
+                Enter as {activePreset.label} →
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      <footer className="max-w-5xl w-full mx-auto text-center text-[11px] text-slate-700 font-medium py-1">
+        © {new Date().getFullYear()} {SCHOOL_INFO.name} · {SCHOOL_INFO.shortAddress}
+      </footer>
 
       {/* Public Admission Enquiry Modal */}
       {showEnquiryModal && (
@@ -383,9 +396,7 @@ export const LoginPage: React.FC = () => {
               </button>
             </div>
 
-            {enquiryError && (
-              <p className="text-xs font-semibold text-rose-700">{enquiryError}</p>
-            )}
+            {enquiryError && <p className="text-xs font-semibold text-rose-700">{enquiryError}</p>}
             {enquirySuccess && (
               <div className="rounded-2xl bg-emerald-500/15 border border-emerald-300/70 p-3 text-xs font-semibold text-emerald-900">
                 {enquirySuccess}
