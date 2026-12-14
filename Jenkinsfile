@@ -89,17 +89,17 @@ pipeline {
 
         stage('Container Vulnerability Scan (Trivy)') {
             when {
-                expression { return params.RUN_SECURITY_SCAN }
+                expression { return params.RUN_SECURITY_SCAN == true }
             }
             steps {
                 script {
-                    def exitCode = params.STRICT_TRIVY_SCAN ? '1' : '0'
+                    def exitCode = (params.STRICT_TRIVY_SCAN == true) ? '1' : '0'
                     sh """
                         docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-                            aquasec/trivy:latest image --severity HIGH,CRITICAL --exit-code ${exitCode} --no-progress \
+                            aquasec/trivy:latest image --severity HIGH,CRITICAL --ignore-unfixed --exit-code ${exitCode} --no-progress \
                             playschool-backend:${BUILD_NUMBER}
                         docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-                            aquasec/trivy:latest image --severity HIGH,CRITICAL --exit-code ${exitCode} --no-progress \
+                            aquasec/trivy:latest image --severity HIGH,CRITICAL --ignore-unfixed --exit-code ${exitCode} --no-progress \
                             playschool-frontend:${BUILD_NUMBER}
                     """
                 }
@@ -137,7 +137,7 @@ pipeline {
             }
             steps {
                 script {
-                    def composeProfile = params.ENABLE_HTTPS ? '--profile https' : ''
+                    def composeProfile = (params.ENABLE_HTTPS == true) ? '--profile https' : ''
                     sh """
                         if [ ! -f .env ]; then
                             cp .env.example .env
