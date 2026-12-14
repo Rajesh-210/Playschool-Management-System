@@ -66,7 +66,7 @@ def test_admin_seeded_dashboard_and_students(client: TestClient):
     assert stats.status_code == 200
     body = stats.json()
     assert body["total_students"] == 6
-    assert body["total_classrooms"] == 4
+    assert body["total_classrooms"] == 9
     assert body["collected_fees_inr"] == 21000.0
     assert body["pending_fees_inr"] == 20500.0
 
@@ -281,3 +281,17 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
     del_res = client.delete(f"/api/v1/children/{new_child_id}", headers=admin_headers)
     assert del_res.status_code == 200
     assert del_res.json()["message"] == "Student record deleted successfully"
+
+    # Verify scalability up to 12th Standard
+    room_12 = client.post(
+        "/api/v1/classrooms",
+        headers=admin_headers,
+        json={
+            "name": "Senior Scholars Room",
+            "program_level": "12th Std",
+            "age_group": "16.5 – 17.5 yrs",
+            "capacity": 30,
+        },
+    )
+    assert room_12.status_code == 201
+    assert room_12.json()["program_level"] == "12th Std"

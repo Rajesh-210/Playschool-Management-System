@@ -87,8 +87,8 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
   return (
     <div className="relative min-h-screen overflow-x-hidden">
       <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 p-3 md:p-6 max-w-[1460px] mx-auto">
-        {/* Deep Royal-Blue 3D Frosted Glass Sidebar */}
-        <aside className="no-print w-full lg:w-72 shrink-0 glass-royal rounded-[2rem] text-white flex flex-col justify-between p-4">
+        {/* Option 3: Pastel Mint & Aqua Pearl 3D Frosted Glass Sidebar */}
+        <aside className="no-print w-full lg:w-72 shrink-0 glass-mint-sidebar rounded-[2rem] text-slate-800 flex flex-col justify-between p-4">
           <div className="space-y-5">
             {/* Exact School Crest Lockup */}
             <div className="flex items-center gap-3 px-1 pt-1">
@@ -100,10 +100,10 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
                 />
               </div>
               <div className="min-w-0">
-                <h1 className="font-extrabold text-sm text-white leading-snug tracking-tight">
+                <h1 className="font-extrabold text-sm text-slate-900 leading-snug tracking-tight">
                   {SCHOOL_INFO.name}
                 </h1>
-                <p className="text-[11px] font-medium text-sky-200 truncate mt-0.5">
+                <p className="text-[11px] font-semibold text-teal-700 truncate mt-0.5">
                   {SCHOOL_INFO.tagline}
                 </p>
               </div>
@@ -119,11 +119,11 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
                     onClick={() => onSelectTab(item.id)}
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-semibold whitespace-nowrap transition-all ${
                       active
-                        ? "glass-royal-item text-white"
-                        : "text-blue-100/85 hover:bg-white/15 hover:text-white"
+                        ? "glass-mint-active"
+                        : "text-slate-700 hover:bg-white/70 hover:text-teal-800"
                     }`}
                   >
-                    <Icon className={`h-4 w-4 ${active ? "text-sky-200" : "text-blue-200/80"}`} />
+                    <Icon className={`h-4 w-4 ${active ? "text-white" : "text-teal-600"}`} />
                     {item.label}
                   </button>
                 );
@@ -132,22 +132,22 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
           </div>
 
           <div className="space-y-3 mt-5">
-            {/* Campus Desk Info inside Royal Glass */}
-            <div className="hidden lg:block rounded-2xl bg-white/12 border border-white/20 p-3.5 space-y-2 text-xs text-blue-50">
+            {/* Campus Desk Info inside Light Mint-Aqua Glass */}
+            <div className="hidden lg:block glass-subcard rounded-2xl p-3.5 space-y-2 text-xs text-slate-600">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-white">Campus Desk</span>
+                <span className="font-bold text-slate-900">Campus Desk</span>
                 <a
                   href={SCHOOL_INFO.justdialUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-400/25 border border-amber-300/50 px-2 py-0.5 text-[11px] font-bold text-amber-100 hover:bg-amber-400/35"
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/60 px-2 py-0.5 text-[11px] font-bold text-amber-900 hover:bg-amber-400/30"
                 >
-                  <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
+                  <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
                   {SCHOOL_INFO.rating} Justdial
                 </a>
               </div>
-              <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-blue-100/90">
-                <MapPin className="h-3.5 w-3.5 text-sky-300 shrink-0 mt-0.5" />
+              <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-600">
+                <MapPin className="h-3.5 w-3.5 text-teal-600 shrink-0 mt-0.5" />
                 <span>{SCHOOL_INFO.address}</span>
               </p>
               <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -155,9 +155,9 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
                   <a
                     key={ph}
                     href={`tel:${ph}`}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white/15 border border-white/25 px-2 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
+                    className="inline-flex items-center gap-1 rounded-lg bg-white/80 border border-white px-2 py-1 text-[11px] font-semibold text-teal-900 hover:bg-white shadow-xs"
                   >
-                    <Phone className="h-3 w-3 text-sky-200" />
+                    <Phone className="h-3 w-3 text-teal-600" />
                     {ph}
                   </a>
                 ))}
@@ -167,17 +167,17 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
                   href={SCHOOL_INFO.instagramUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-pink-200 hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-pink-700 hover:underline"
                 >
                   <Instagram className="h-3.5 w-3.5" />
                   {SCHOOL_INFO.instagramHandle}
                 </a>
-                <span className="text-white/30">•</span>
+                <span className="text-slate-300">•</span>
                 <a
                   href={SCHOOL_INFO.justdialUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-sky-200 hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:underline"
                 >
                   Justdial <ExternalLink className="h-3 w-3" />
                 </a>
@@ -186,10 +186,10 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
 
             {/* User Session Card */}
             {user && (
-              <div className="rounded-2xl bg-white/14 border border-white/25 p-3.5 space-y-2.5">
+              <div className="glass-subcard rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="h-9 w-9 rounded-full bg-gradient-to-br from-sky-300 to-indigo-400 text-slate-900 font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/70">
+                    <div className="h-9 w-9 rounded-full bg-gradient-to-br from-teal-400 to-sky-500 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white shadow-xs">
                       {user.full_name
                         .split(" ")
                         .map((w) => w[0])
@@ -197,8 +197,8 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
                         .join("")}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-white truncate">{user.full_name}</p>
-                      <p className="text-[11px] text-blue-100/80 truncate">{user.email}</p>
+                      <p className="text-sm font-bold text-slate-900 truncate">{user.full_name}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
                     </div>
                   </div>
                   <StatusBadge value={user.role} />
@@ -210,16 +210,16 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
                       setPwError("");
                       setShowPasswordModal(true);
                     }}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/25 transition"
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/85 bg-white/80 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white shadow-xs transition"
                   >
-                    <KeyRound className="h-3.5 w-3.5 text-sky-200" />
+                    <KeyRound className="h-3.5 w-3.5 text-teal-600" />
                     Password
                   </button>
                   <button
                     onClick={logout}
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-500/40 transition"
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/85 bg-white/80 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 shadow-xs transition"
                   >
-                    <LogOut className="h-3.5 w-3.5 text-rose-200" />
+                    <LogOut className="h-3.5 w-3.5 text-rose-500" />
                     Sign out
                   </button>
                 </div>
@@ -234,7 +234,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
             <div className="flex items-center gap-2.5">
               <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.7)]" />
               <span className="text-xs font-bold text-slate-800">
-                {SCHOOL_INFO.shortAddress} · Playgroup · Nursery · LKG · UKG
+                {SCHOOL_INFO.shortAddress} · {SCHOOL_INFO.programsSummary}
               </span>
             </div>
             <div className="flex items-center gap-2 text-xs">
@@ -242,7 +242,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
                 href={`tel:${SCHOOL_INFO.phones[0]}`}
                 className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/80 border border-white px-3 py-1 font-bold text-blue-900 shadow-xs hover:bg-white"
               >
-                <Phone className="h-3.5 w-3.5 text-sky-600" />
+                <Phone className="h-3.5 w-3.5 text-teal-600" />
                 {SCHOOL_INFO.phones.join(" / ")}
               </a>
               <a

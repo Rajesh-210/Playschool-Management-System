@@ -38,6 +38,7 @@ def seed_database(db: Session) -> None:
                 changed = True
         if changed:
             db.commit()
+        _ensure_primary_classrooms(db)
         _seed_enquiries_if_empty(db)
         return
 
@@ -441,7 +442,40 @@ def seed_database(db: Session) -> None:
     ]
     db.add_all(leaves)
     db.commit()
+    _ensure_primary_classrooms(db)
     _seed_enquiries_if_empty(db)
+
+
+def _ensure_primary_classrooms(db: Session) -> None:
+    """Idempotently add 1st to 5th Standard classrooms if not already present."""
+    existing_levels = {c.program_level for c in db.scalars(select(Classroom)).all()}
+    existing_names = {c.name for c in db.scalars(select(Classroom)).all()}
+    teachers = list(db.scalars(select(User).where(User.role == "TEACHER").order_by(User.id)).all())
+    default_teacher_id = teachers[0].id if teachers else None
+    second_teacher_id = teachers[1].id if len(teachers) > 1 else default_teacher_id
+
+    primary_standards = [
+        ("Lotus Room", "1st Std", "5.5 – 6.5 yrs", 25, default_teacher_id),
+        ("Horizon Room", "2nd Std", "6.5 – 7.5 yrs", 25, default_teacher_id),
+        ("Sapphire Room", "3rd Std", "7.5 – 8.5 yrs", 25, second_teacher_id),
+        ("Emerald Room", "4th Std", "8.5 – 9.5 yrs", 25, second_teacher_id),
+        ("Summit Room", "5th Std", "9.5 – 10.5 yrs", 25, second_teacher_id),
+    ]
+    added = False
+    for name, level, age_group, capacity, teacher_id in primary_standards:
+        if level not in existing_levels and name not in existing_names:
+            db.add(
+                Classroom(
+                    name=name,
+                    program_level=level,
+                    age_group=age_group,
+                    capacity=capacity,
+                    lead_teacher_id=teacher_id,
+                )
+            )
+            added = True
+    if added:
+        db.commit()
 
 
 def _seed_enquiries_if_empty(db: Session) -> None:

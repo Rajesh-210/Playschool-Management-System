@@ -88,7 +88,18 @@ def get_school_info() -> dict[str, object]:
         "instagram_url": "https://www.instagram.com/edu_vedha/",
         "justdial_url": "https://www.justdial.com/Hyderabad/Edu-Vedha-International-Play-School-Vanasthalipuram/040PXX40-XX40-260508184104-N6P7_BZDET",
         "rating": "4.8",
-        "programs": ["Playgroup", "Nursery", "LKG", "UKG"],
+        "programs": [
+            "Playgroup",
+            "Nursery",
+            "LKG",
+            "UKG",
+            "1st Std",
+            "2nd Std",
+            "3rd Std",
+            "4th Std",
+            "5th Std",
+        ],
+        "max_supported_standard": "12th Std",
     }
 
 

@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
-import { SCHOOL_INFO } from "../constants/school";
+import { SCHOOL_INFO, STANDARD_CATALOG } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
 import type { UserRole } from "../types";
 
@@ -53,6 +53,7 @@ const PROGRAM_BADGE_STYLES: Record<string, string> = {
   Nursery: "bg-emerald-400/30 border-emerald-200/70 text-white",
   LKG: "bg-violet-400/30 border-violet-200/70 text-white",
   UKG: "bg-amber-400/30 border-amber-200/70 text-white",
+  "1st – 5th Std": "bg-teal-400/30 border-teal-200/70 text-white",
 };
 
 export const LoginPage: React.FC = () => {
@@ -423,11 +424,17 @@ export const LoginPage: React.FC = () => {
                 onChange={(e) => setEnquiryForm({ ...enquiryForm, program_level: e.target.value })}
                 className="glass-input rounded-2xl px-3.5 py-2 text-sm"
               >
-                {SCHOOL_INFO.programs.map((p) => (
-                  <option key={p} value={p}>
-                    Program: {p}
-                  </option>
-                ))}
+                {["Pre-Primary", "Primary (1st – 5th Std)", "Middle & Senior (6th – 12th Std)"].map(
+                  (stage) => (
+                    <optgroup key={stage} label={stage}>
+                      {STANDARD_CATALOG.filter((s) => s.stage === stage).map((std) => (
+                        <option key={std.label} value={std.label}>
+                          Program: {std.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )
+                )}
               </select>
               <input
                 type="date"

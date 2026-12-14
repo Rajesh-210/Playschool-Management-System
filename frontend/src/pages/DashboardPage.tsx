@@ -224,9 +224,23 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      {/* Color-Tinted 3D Glass Classroom Pods */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {classrooms.map((room, idx) => {
+      {/* Color-Tinted 3D Glass Classroom & Standard Pods */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">
+            Classrooms & Standards ({classrooms.length})
+          </h3>
+          {onNavigate && (
+            <button
+              onClick={() => onNavigate("classrooms")}
+              className="text-xs font-extrabold text-teal-800 hover:underline"
+            >
+              Manage Standards →
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {classrooms.map((room, idx) => {
           const podClass = POD_CLASSES[idx % POD_CLASSES.length];
           const ringColor = POD_RING_COLORS[idx % POD_RING_COLORS.length];
           const pct = Math.min(100, Math.round((room.enrolled_count / room.capacity) * 100));
@@ -286,6 +300,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             </div>
           );
         })}
+        </div>
       </div>
 
       {allergyKids.length > 0 && (
