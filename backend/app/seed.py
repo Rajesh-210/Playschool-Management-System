@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    AdmissionEnquiry,
     Announcement,
     Attendance,
     Child,
@@ -37,6 +38,7 @@ def seed_database(db: Session) -> None:
                 changed = True
         if changed:
             db.commit()
+        _seed_enquiries_if_empty(db)
         return
 
     demo_hash = hash_password(DEFAULT_DEMO_PASSWORD)
@@ -438,4 +440,38 @@ def seed_database(db: Session) -> None:
         ),
     ]
     db.add_all(leaves)
+    db.commit()
+    _seed_enquiries_if_empty(db)
+
+
+def _seed_enquiries_if_empty(db: Session) -> None:
+    """Seed sample Vanasthalipuram admission enquiries if none exist yet."""
+    if db.scalar(select(AdmissionEnquiry.id).limit(1)) is not None:
+        return
+
+    enquiries = [
+        AdmissionEnquiry(
+            child_name="Advik Rao",
+            date_of_birth=date(2023, 8, 12),
+            program_level="Nursery",
+            parent_name="Suresh Rao",
+            parent_phone="+91-9848011223",
+            parent_email="suresh.rao@example.com",
+            preferred_visit_date=date(2026, 12, 17),
+            notes="Looking for morning batch near Sama Nagar, Vanasthalipuram.",
+            status="NEW",
+        ),
+        AdmissionEnquiry(
+            child_name="Myra Kulkarni",
+            date_of_birth=date(2024, 3, 25),
+            program_level="Playgroup",
+            parent_name="Neha Kulkarni",
+            parent_phone="+91-9848099887",
+            parent_email="neha.kulkarni@example.com",
+            preferred_visit_date=date(2026, 12, 16),
+            notes="Interested in Playgroup admission starting January.",
+            status="VISITED",
+        ),
+    ]
+    db.add_all(enquiries)
     db.commit()

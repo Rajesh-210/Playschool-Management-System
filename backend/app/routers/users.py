@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_roles
 from app.database import get_db
 from app.models import User
-from app.schemas import UserCreate, UserOut
+from app.schemas import UserCreate, UserOut, UserUpdate
 from app.security import hash_password
 
 router = APIRouter(prefix="/users", tags=["Users"])
@@ -46,6 +46,28 @@ def create_user(
         password_hash=hash_password(payload.password),
     )
     db.add(user)
+    db.commit()
+    db.refresh(user)
+    return UserOut.model_validate(user)
+
+
+@router.patch("/{user_id}", response_model=UserOut)
+def update_user(
+    user_id: int,
+    payload: UserUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("ADMIN")),
+) -> UserOut:
+    """Update a user's details, role, or active status (ADMIN only)."""
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.id == current_user.id and payload.is_active is False:
+        raise HTTPException(status_code=400, detail="You cannot deactivate your own admin account")
+
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(user, field, value.strip() if isinstance(value, str) else value)
+
     db.commit()
     db.refresh(user)
     return UserOut.model_validate(user)

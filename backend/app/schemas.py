@@ -11,6 +11,7 @@ AttendanceStatus = Literal["PRESENT", "ABSENT", "LATE"]
 MealStatus = Literal["All", "Half", "None"]
 InvoiceStatus = Literal["PAID", "PENDING", "OVERDUE"]
 LeaveStatus = Literal["PENDING", "APPROVED", "REJECTED"]
+EnquiryStatus = Literal["NEW", "CONTACTED", "VISITED", "ENROLLED", "CLOSED"]
 
 
 class TokenResponse(BaseModel):
@@ -28,6 +29,13 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class ChangePasswordRequest(BaseModel):
+    """Authenticated user password change payload."""
+
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=6, max_length=100)
+
+
 class UserBase(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     email: str = Field(min_length=3, max_length=180)
@@ -37,6 +45,13 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str = Field(min_length=6, max_length=100)
+
+
+class UserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    phone: str | None = Field(default=None, min_length=5, max_length=30)
+    role: UserRole | None = None
+    is_active: bool | None = None
 
 
 class UserOut(UserBase):
@@ -222,3 +237,36 @@ class DashboardStats(BaseModel):
     collected_fees_inr: float
     pending_leave_requests: int
     total_announcements: int
+    new_enquiries: int = 0
+
+
+class AdmissionEnquiryCreate(BaseModel):
+    child_name: str = Field(min_length=2, max_length=120)
+    date_of_birth: date
+    program_level: str = Field(min_length=2, max_length=40)
+    parent_name: str = Field(min_length=2, max_length=120)
+    parent_phone: str = Field(min_length=5, max_length=30)
+    parent_email: str = Field(min_length=3, max_length=180)
+    preferred_visit_date: date | None = None
+    notes: str = ""
+
+
+class AdmissionEnquiryUpdate(BaseModel):
+    status: EnquiryStatus
+    notes: str | None = None
+
+
+class AdmissionEnquiryConvert(BaseModel):
+    classroom_id: int
+    emergency_contact_name: str = Field(min_length=2, max_length=120)
+    emergency_contact_phone: str = Field(min_length=5, max_length=30)
+    authorized_pickup_persons: str = Field(min_length=2, max_length=255)
+    allergies: str = "None"
+    default_password: str = Field(default="Password123!", min_length=6, max_length=100)
+
+
+class AdmissionEnquiryOut(AdmissionEnquiryCreate):
+    id: int
+    status: EnquiryStatus
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)

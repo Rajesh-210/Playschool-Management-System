@@ -1,19 +1,24 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Baby,
   BookOpenCheck,
   Building2,
   CalendarCheck2,
+  ClipboardCheck,
   ExternalLink,
   IndianRupee,
   Instagram,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   MapPin,
   Megaphone,
   Phone,
   Star,
+  Users,
+  X,
 } from "lucide-react";
+import { apiRequest } from "../api/client";
 import { SCHOOL_INFO } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge } from "./StatusBadge";
@@ -25,7 +30,9 @@ export type NavTab =
   | "attendance"
   | "daily_logs"
   | "fees"
-  | "notices";
+  | "notices"
+  | "admissions"
+  | "users";
 
 interface LayoutProps {
   activeTab: NavTab;
@@ -33,7 +40,12 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+const NAV_ITEMS: {
+  id: NavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  roles?: Array<"ADMIN" | "TEACHER" | "PARENT">;
+}[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "students", label: "Students & Safety", icon: Baby },
   { id: "classrooms", label: "Classrooms", icon: Building2 },
@@ -41,25 +53,43 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
   { id: "daily_logs", label: "Daily Diary", icon: BookOpenCheck },
   { id: "fees", label: "Fees & Billing", icon: IndianRupee },
   { id: "notices", label: "Notices & Leaves", icon: Megaphone },
+  { id: "admissions", label: "Admissions", icon: ClipboardCheck, roles: ["ADMIN", "TEACHER"] },
+  { id: "users", label: "Staff & Parents", icon: Users, roles: ["ADMIN", "TEACHER"] },
 ];
 
 export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children }) => {
   const { user, logout } = useAuth();
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [pwForm, setPwForm] = useState({ current_password: "", new_password: "" });
+  const [pwMessage, setPwMessage] = useState("");
+  const [pwError, setPwError] = useState("");
+
+  const visibleNav = NAV_ITEMS.filter(
+    (item) => !item.roles || (user && item.roles.includes(user.role))
+  );
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwError("");
+    setPwMessage("");
+    try {
+      const res = await apiRequest<{ message: string }>("/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify(pwForm),
+      });
+      setPwMessage(res.message);
+      setPwForm({ current_password: "", new_password: "" });
+    } catch (err) {
+      setPwError(err instanceof Error ? err.message : "Could not update password");
+    }
+  };
 
   return (
     <div className="relative min-h-screen overflow-x-hidden">
-      {/* Ambient 3D floating spheres for realistic glass refraction */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10 no-print">
-        <div className="animate-float-slow absolute -top-20 -left-16 h-80 w-80 rounded-full bg-gradient-to-br from-sky-300/45 to-blue-500/25 blur-3xl" />
-        <div className="animate-float-slow absolute top-1/3 -right-24 h-96 w-96 rounded-full bg-gradient-to-br from-amber-300/40 to-orange-400/20 blur-3xl" />
-        <div className="animate-float-slow absolute -bottom-24 left-1/3 h-80 w-80 rounded-full bg-gradient-to-br from-emerald-300/35 to-teal-400/20 blur-3xl" />
-      </div>
-
       <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 p-3 md:p-6 max-w-[1440px] mx-auto">
         {/* 3D Floating Glass Sidebar */}
         <aside className="no-print w-full lg:w-72 shrink-0 glass-panel rounded-3xl flex flex-col justify-between p-4">
           <div className="space-y-4">
-            {/* School Crest Lockup */}
             <div className="glass-subcard rounded-2xl p-3.5 flex items-center gap-3">
               <div className="logo-3d-medallion h-14 w-14 rounded-full p-0.5 shrink-0 overflow-hidden">
                 <img
@@ -78,9 +108,8 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
               </div>
             </div>
 
-            {/* Navigation */}
             <nav className="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0">
-              {NAV_ITEMS.map((item) => {
+              {visibleNav.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
                 return (
@@ -102,7 +131,6 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
           </div>
 
           <div className="space-y-3 mt-4">
-            {/* Campus Info Card */}
             <div className="hidden lg:block glass-subcard rounded-2xl p-3.5 space-y-2 text-xs text-slate-600">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-800">Campus Desk</span>
@@ -154,23 +182,35 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
               </div>
             </div>
 
-            {/* User Session Card */}
             {user && (
-              <div className="glass-subcard rounded-2xl p-3.5">
-                <div className="flex items-center justify-between gap-2 mb-2.5">
+              <div className="glass-subcard rounded-2xl p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-slate-900 truncate">{user.full_name}</p>
                     <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
                   </div>
                   <StatusBadge value={user.role} />
                 </div>
-                <button
-                  onClick={logout}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/80 bg-white/75 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white shadow-xs transition"
-                >
-                  <LogOut className="h-3.5 w-3.5 text-rose-500" />
-                  Sign out
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => {
+                      setPwMessage("");
+                      setPwError("");
+                      setShowPasswordModal(true);
+                    }}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/80 bg-white/75 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white shadow-xs transition"
+                  >
+                    <KeyRound className="h-3.5 w-3.5 text-sky-600" />
+                    Password
+                  </button>
+                  <button
+                    onClick={logout}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-white/80 bg-white/75 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-white shadow-xs transition"
+                  >
+                    <LogOut className="h-3.5 w-3.5 text-rose-500" />
+                    Sign out
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -178,7 +218,6 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
 
         {/* Main Workspace */}
         <div className="flex-1 min-w-0 flex flex-col gap-5">
-          {/* Top Glass Campus Header */}
           <header className="no-print glass-panel rounded-3xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.7)]" />
@@ -208,15 +247,66 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
 
           <main className="flex-1">{children}</main>
 
-          {/* Campus Footer */}
-          <footer className="no-print glass-subcard rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-            <span className="font-semibold text-slate-800">
+          <footer className="no-print glass-subcard rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
+            <span className="font-bold text-slate-900">
               © {new Date().getFullYear()} {SCHOOL_INFO.name}
             </span>
             <span>{SCHOOL_INFO.address}</span>
           </footer>
         </div>
       </div>
+
+      {/* Change Password Modal */}
+      {showPasswordModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handlePasswordChange}
+            className="glass-panel bg-white/90 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-slate-900">Change Password</h3>
+              <button
+                type="button"
+                onClick={() => setShowPasswordModal(false)}
+                className="rounded-full p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {pwError && <p className="text-xs font-semibold text-rose-700">{pwError}</p>}
+            {pwMessage && <p className="text-xs font-semibold text-emerald-700">{pwMessage}</p>}
+            <input
+              type="password"
+              required
+              placeholder="Current Password"
+              value={pwForm.current_password}
+              onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })}
+              className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+            />
+            <input
+              type="password"
+              required
+              minLength={6}
+              placeholder="New Password (min 6 chars)"
+              value={pwForm.new_password}
+              onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
+              className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPasswordModal(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
+              >
+                Close
+              </button>
+              <button type="submit" className="glass-btn-primary rounded-xl px-4 py-2 text-xs font-bold">
+                Update Password
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

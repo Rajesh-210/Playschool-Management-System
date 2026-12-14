@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Award,
+  CalendarHeart,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -13,7 +14,9 @@ import {
   Star,
   UserCheck,
   Users,
+  X,
 } from "lucide-react";
+import { apiRequest } from "../api/client";
 import { SCHOOL_INFO } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
 
@@ -49,6 +52,20 @@ export const LoginPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [showQuickAccess, setShowQuickAccess] = useState(false);
 
+  const [showEnquiryModal, setShowEnquiryModal] = useState(false);
+  const [enquirySuccess, setEnquirySuccess] = useState("");
+  const [enquiryError, setEnquiryError] = useState("");
+  const [enquiryForm, setEnquiryForm] = useState({
+    child_name: "",
+    date_of_birth: "2023-06-01",
+    program_level: "Nursery",
+    parent_name: "",
+    parent_phone: "+91-",
+    parent_email: "",
+    preferred_visit_date: "2026-12-20",
+    notes: "",
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -76,15 +93,35 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const handleEnquirySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEnquiryError("");
+    setEnquirySuccess("");
+    try {
+      await apiRequest("/enquiries", {
+        method: "POST",
+        body: JSON.stringify(enquiryForm),
+      });
+      setEnquirySuccess(
+        "Thank you! Your campus visit & admission enquiry has been received by Edu Vedha International Play School."
+      );
+      setEnquiryForm({
+        child_name: "",
+        date_of_birth: "2023-06-01",
+        program_level: "Nursery",
+        parent_name: "",
+        parent_phone: "+91-",
+        parent_email: "",
+        preferred_visit_date: "2026-12-20",
+        notes: "",
+      });
+    } catch (err) {
+      setEnquiryError(err instanceof Error ? err.message : "Failed to submit enquiry");
+    }
+  };
+
   return (
     <div className="relative min-h-screen flex items-center justify-center p-4 md:p-8 overflow-hidden">
-      {/* 3D Floating ambient orbs */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
-        <div className="animate-float-slow absolute -top-24 -left-20 h-96 w-96 rounded-full bg-gradient-to-br from-sky-400/45 to-blue-600/25 blur-3xl" />
-        <div className="animate-float-slow absolute top-1/4 -right-20 h-[28rem] w-[28rem] rounded-full bg-gradient-to-br from-amber-300/45 to-orange-400/25 blur-3xl" />
-        <div className="animate-float-slow absolute -bottom-24 left-1/3 h-96 w-96 rounded-full bg-gradient-to-br from-emerald-300/35 to-cyan-400/20 blur-3xl" />
-      </div>
-
       <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left School Showcase Glass Card */}
         <div className="lg:col-span-7 glass-panel rounded-[2rem] p-7 md:p-9 flex flex-col justify-between gap-6">
@@ -117,14 +154,14 @@ export const LoginPage: React.FC = () => {
                 <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
                   {SCHOOL_INFO.name}
                 </h1>
-                <p className="text-sm md:text-base font-semibold text-sky-700">
+                <p className="text-sm md:text-base font-semibold text-sky-800">
                   “{SCHOOL_INFO.tagline}”
                 </p>
                 <div className="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
                   {SCHOOL_INFO.programs.map((prog) => (
                     <span
                       key={prog}
-                      className="rounded-xl bg-white/80 border border-white px-3 py-1 text-xs font-bold text-blue-900 shadow-xs"
+                      className="rounded-xl bg-white/85 border border-white px-3 py-1 text-xs font-bold text-blue-900 shadow-xs"
                     >
                       {prog}
                     </span>
@@ -152,6 +189,29 @@ export const LoginPage: React.FC = () => {
                   INR fee invoices, UPI tracking, and instant printable receipts.
                 </p>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 glass-subcard rounded-2xl p-4">
+              <div>
+                <p className="text-xs font-extrabold text-slate-900">
+                  Admissions Open for 2026–27
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  Schedule a campus tour at Vanasthalipuram for Playgroup, Nursery, LKG & UKG.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEnquirySuccess("");
+                  setEnquiryError("");
+                  setShowEnquiryModal(true);
+                }}
+                className="glass-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold shrink-0"
+              >
+                <CalendarHeart className="h-4 w-4" />
+                Apply / Book Visit
+              </button>
             </div>
           </div>
 
@@ -255,7 +315,6 @@ export const LoginPage: React.FC = () => {
             </button>
           </form>
 
-          {/* Subtle Collapsible Staff / Parent Quick Access */}
           <div className="mt-6 pt-4 border-t border-white/60">
             <button
               type="button"
@@ -300,6 +359,119 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Public Admission Enquiry Modal */}
+      {showEnquiryModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handleEnquirySubmit}
+            className="glass-panel bg-white/95 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-extrabold text-slate-900 text-lg">
+                  Admission & Campus Visit Enquiry
+                </h3>
+                <p className="text-xs text-slate-500">{SCHOOL_INFO.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowEnquiryModal(false)}
+                className="rounded-full p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {enquiryError && (
+              <p className="text-xs font-semibold text-rose-700">{enquiryError}</p>
+            )}
+            {enquirySuccess && (
+              <div className="rounded-2xl bg-emerald-500/15 border border-emerald-300/70 p-3 text-xs font-semibold text-emerald-900">
+                {enquirySuccess}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                required
+                placeholder="Child's Full Name"
+                value={enquiryForm.child_name}
+                onChange={(e) => setEnquiryForm({ ...enquiryForm, child_name: e.target.value })}
+                className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+              />
+              <input
+                type="date"
+                required
+                value={enquiryForm.date_of_birth}
+                onChange={(e) => setEnquiryForm({ ...enquiryForm, date_of_birth: e.target.value })}
+                className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+              />
+              <select
+                value={enquiryForm.program_level}
+                onChange={(e) => setEnquiryForm({ ...enquiryForm, program_level: e.target.value })}
+                className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+              >
+                {SCHOOL_INFO.programs.map((p) => (
+                  <option key={p} value={p}>
+                    Program: {p}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="date"
+                value={enquiryForm.preferred_visit_date}
+                onChange={(e) =>
+                  setEnquiryForm({ ...enquiryForm, preferred_visit_date: e.target.value })
+                }
+                className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+              />
+              <input
+                required
+                placeholder="Parent / Guardian Name"
+                value={enquiryForm.parent_name}
+                onChange={(e) => setEnquiryForm({ ...enquiryForm, parent_name: e.target.value })}
+                className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+              />
+              <input
+                required
+                placeholder="Phone Number"
+                value={enquiryForm.parent_phone}
+                onChange={(e) => setEnquiryForm({ ...enquiryForm, parent_phone: e.target.value })}
+                className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+              />
+              <input
+                type="email"
+                required
+                placeholder="Parent Email"
+                value={enquiryForm.parent_email}
+                onChange={(e) => setEnquiryForm({ ...enquiryForm, parent_email: e.target.value })}
+                className="sm:col-span-2 glass-input rounded-2xl px-3.5 py-2 text-sm"
+              />
+              <textarea
+                rows={2}
+                placeholder="Questions or preferred timing (morning / daycare)..."
+                value={enquiryForm.notes}
+                onChange={(e) => setEnquiryForm({ ...enquiryForm, notes: e.target.value })}
+                className="sm:col-span-2 glass-input rounded-2xl px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowEnquiryModal(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
+              >
+                Close
+              </button>
+              <button type="submit" className="glass-btn-primary rounded-xl px-4 py-2 text-xs font-bold">
+                Submit Enquiry
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

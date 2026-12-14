@@ -15,6 +15,7 @@ from app.routers import (
     classrooms,
     daily_logs,
     dashboard,
+    enquiries,
     fees,
     leaves,
     users,
@@ -38,6 +39,7 @@ app = FastAPI(
     title=settings.app_name,
     version="2.0.0",
     description="Edu Vedha International Play School Management System API (INR billing, daily logs, attendance, admissions).",
+    swagger_ui_parameters={"docExpansion": "list", "defaultModelsExpandDepth": -1},
     lifespan=lifespan,
 )
 
@@ -84,3 +86,4 @@ app.include_router(daily_logs.router, prefix=api_prefix)
 app.include_router(fees.router, prefix=api_prefix)
 app.include_router(announcements.router, prefix=api_prefix)
 app.include_router(leaves.router, prefix=api_prefix)
+app.include_router(enquiries.router, prefix=api_prefix)

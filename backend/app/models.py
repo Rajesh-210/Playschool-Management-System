@@ -182,3 +182,22 @@ class LeaveRequest(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     child: Mapped["Child"] = relationship("Child", back_populates="leave_requests")
+
+
+class AdmissionEnquiry(Base):
+    """Prospective parent admission / campus visit enquiry."""
+
+    __tablename__ = "admission_enquiries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    child_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    date_of_birth: Mapped[date] = mapped_column(Date, nullable=False)
+    program_level: Mapped[str] = mapped_column(String(40), nullable=False)
+    parent_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    parent_phone: Mapped[str] = mapped_column(String(30), nullable=False)
+    parent_email: Mapped[str] = mapped_column(String(180), nullable=False)
+    preferred_visit_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="NEW")  # NEW, CONTACTED, VISITED, ENROLLED, CLOSED
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+

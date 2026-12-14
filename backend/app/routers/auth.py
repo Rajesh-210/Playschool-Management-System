@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.database import get_db
 from app.models import User
-from app.schemas import LoginRequest, TokenResponse, UserOut
-from app.security import create_access_token, verify_password
+from app.schemas import ChangePasswordRequest, LoginRequest, TokenResponse, UserOut
+from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -39,3 +39,17 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
 def read_me(current_user: User = Depends(get_current_user)) -> UserOut:
     """Return the currently authenticated user profile."""
     return UserOut.model_validate(current_user)
+
+
+@router.post("/change-password")
+def change_password(
+    payload: ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    """Allow an authenticated user to change their own password."""
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    current_user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    return {"message": "Password updated successfully"}

@@ -122,4 +122,21 @@ export interface DashboardStats {
   collected_fees_inr: number;
   pending_leave_requests: number;
   total_announcements: number;
+  new_enquiries: number;
+}
+
+export type EnquiryStatus = "NEW" | "CONTACTED" | "VISITED" | "ENROLLED" | "CLOSED";
+
+export interface AdmissionEnquiry {
+  id: number;
+  child_name: string;
+  date_of_birth: string;
+  program_level: string;
+  parent_name: string;
+  parent_phone: string;
+  parent_email: string;
+  preferred_visit_date: string | null;
+  notes: string;
+  status: EnquiryStatus;
+  created_at: string;
 }

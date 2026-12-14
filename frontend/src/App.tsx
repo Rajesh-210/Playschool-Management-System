@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Layout, type NavTab } from "./components/Layout";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AdmissionsPage } from "./pages/AdmissionsPage";
 import { AnnouncementsLeavesPage } from "./pages/AnnouncementsLeavesPage";
 import { AttendancePage } from "./pages/AttendancePage";
 import { ClassroomsPage } from "./pages/ClassroomsPage";
@@ -9,6 +10,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { FeesPage } from "./pages/FeesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { StudentsPage } from "./pages/StudentsPage";
+import { UsersPage } from "./pages/UsersPage";
 
 const AppShell: React.FC = () => {
   const { user, loading } = useAuth();
@@ -16,7 +18,7 @@ const AppShell: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-slate-600 font-semibold">
+      <div className="min-h-screen flex items-center justify-center text-slate-700 font-semibold">
         Loading Edu Vedha International Play School...
       </div>
     );
@@ -35,6 +37,8 @@ const AppShell: React.FC = () => {
       {activeTab === "daily_logs" && <DailyLogsPage />}
       {activeTab === "fees" && <FeesPage />}
       {activeTab === "notices" && <AnnouncementsLeavesPage />}
+      {activeTab === "admissions" && <AdmissionsPage />}
+      {activeTab === "users" && <UsersPage />}
     </Layout>
   );
 };

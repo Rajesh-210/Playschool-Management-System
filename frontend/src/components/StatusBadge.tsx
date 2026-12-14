@@ -16,6 +16,11 @@ const STATUS_STYLES: Record<string, string> = {
   ADMIN: "bg-indigo-500/15 text-indigo-800 border-indigo-300/70",
   TEACHER: "bg-sky-500/15 text-sky-800 border-sky-300/70",
   PARENT: "bg-orange-500/15 text-orange-800 border-orange-300/70",
+  NEW: "bg-sky-500/15 text-sky-900 border-sky-300/70",
+  CONTACTED: "bg-amber-500/15 text-amber-900 border-amber-300/70",
+  VISITED: "bg-violet-500/15 text-violet-900 border-violet-300/70",
+  ENROLLED: "bg-emerald-500/15 text-emerald-800 border-emerald-300/60",
+  CLOSED: "bg-slate-500/15 text-slate-700 border-slate-300/60",
 };
 
 export const StatusBadge: React.FC<{ value: string }> = ({ value }) => {

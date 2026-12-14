@@ -3,7 +3,9 @@ import {
   AlertTriangle,
   Baby,
   BookOpenCheck,
+  Building2,
   CalendarCheck2,
+  ClipboardCheck,
   ClipboardList,
   IndianRupee,
   Megaphone,
@@ -12,12 +14,13 @@ import { apiRequest, formatINR } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
 import { SCHOOL_INFO } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
-import type { Announcement, Child, DailyLog, DashboardStats } from "../types";
+import type { Announcement, Child, Classroom, DailyLog, DashboardStats } from "../types";
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [students, setStudents] = useState<Child[]>([]);
+  const [classrooms, setClassrooms] = useState<Classroom[]>([]);
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,12 +29,14 @@ export const DashboardPage: React.FC = () => {
     Promise.all([
       apiRequest<DashboardStats>("/dashboard/stats"),
       apiRequest<Child[]>("/children"),
+      apiRequest<Classroom[]>("/classrooms"),
       apiRequest<DailyLog[]>("/daily-logs"),
       apiRequest<Announcement[]>("/announcements"),
     ])
-      .then(([s, c, l, a]) => {
+      .then(([s, c, r, l, a]) => {
         setStats(s);
         setStudents(c);
+        setClassrooms(r);
         setLogs(l);
         setAnnouncements(a);
       })
@@ -47,6 +52,9 @@ export const DashboardPage: React.FC = () => {
   }
 
   const allergyKids = students.filter((s) => s.allergies && s.allergies.toLowerCase() !== "none");
+  const totalFeeBilled = stats.collected_fees_inr + stats.pending_fees_inr;
+  const collectionPct =
+    totalFeeBilled > 0 ? Math.round((stats.collected_fees_inr / totalFeeBilled) * 100) : 0;
 
   return (
     <div className="space-y-6">
@@ -61,7 +69,7 @@ export const DashboardPage: React.FC = () => {
           <p className="text-sm text-slate-600 mt-0.5">
             {user?.role === "PARENT"
               ? "Live overview of your child's daily diary, attendance, and school notices."
-              : "Real-time overview of classrooms, attendance, student safety, and INR billing."}
+              : "Real-time overview of classrooms, attendance, admissions, student safety, and INR billing."}
           </p>
         </div>
         <div className="flex items-center gap-3 glass-subcard rounded-2xl px-4 py-2.5">
@@ -131,21 +139,104 @@ export const DashboardPage: React.FC = () => {
         <div className="glass-card rounded-3xl p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
-              Pending Leaves
+              {user?.role === "PARENT" ? "Pending Leaves" : "New Enquiries / Leaves"}
             </span>
             <div className="icon-3d-badge h-10 w-10 rounded-2xl bg-gradient-to-br from-violet-400 to-indigo-600 text-white flex items-center justify-center">
-              <ClipboardList className="h-5 w-5" />
+              {user?.role === "PARENT" ? (
+                <ClipboardList className="h-5 w-5" />
+              ) : (
+                <ClipboardCheck className="h-5 w-5" />
+              )}
             </div>
           </div>
-          <p className="mt-3 text-3xl font-extrabold text-slate-900">{stats.pending_leave_requests}</p>
+          <p className="mt-3 text-3xl font-extrabold text-slate-900">
+            {user?.role === "PARENT" ? stats.pending_leave_requests : stats.new_enquiries}
+          </p>
           <p className="text-xs font-medium text-slate-600 mt-1">
-            {stats.total_announcements} active campus notices
+            {stats.pending_leave_requests} pending leaves · {stats.total_announcements} notices
           </p>
         </div>
       </div>
 
+      {/* Visual Analytics Row (Classroom Occupancy & Fee Collection) */}
+      {user?.role !== "PARENT" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="glass-panel rounded-3xl p-5 space-y-3">
+            <div className="flex items-center gap-2.5">
+              <div className="icon-3d-badge h-8 w-8 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 text-white flex items-center justify-center">
+                <Building2 className="h-4 w-4" />
+              </div>
+              <h3 className="font-extrabold text-slate-900">Classroom Occupancy</h3>
+            </div>
+            <div className="space-y-2.5">
+              {classrooms.map((room) => {
+                const pct = Math.min(100, Math.round((room.enrolled_count / room.capacity) * 100));
+                return (
+                  <div key={room.id} className="glass-subcard rounded-2xl px-3.5 py-2.5">
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="font-bold text-slate-800">
+                        {room.name} ({room.program_level})
+                      </span>
+                      <span className="font-bold text-blue-900">
+                        {room.enrolled_count}/{room.capacity} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/80 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-sky-400 to-blue-600"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2.5">
+                <div className="icon-3d-badge h-8 w-8 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white flex items-center justify-center">
+                  <IndianRupee className="h-4 w-4" />
+                </div>
+                <h3 className="font-extrabold text-slate-900">Monthly Fee Collection Progress</h3>
+              </div>
+              <div className="glass-subcard rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-600">Collected vs Billed</span>
+                  <span className="font-extrabold text-emerald-800">{collectionPct}% Collected</span>
+                </div>
+                <div className="h-3 rounded-full bg-white/80 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-600"
+                    style={{ width: `${collectionPct}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-xs text-slate-600 pt-1">
+                  <span>Paid: {formatINR(stats.collected_fees_inr)}</span>
+                  <span>Outstanding: {formatINR(stats.pending_fees_inr)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="glass-subcard rounded-2xl p-4 flex items-center justify-between text-xs">
+              <div>
+                <p className="font-extrabold text-slate-900">Daily Attendance Pulse</p>
+                <p className="text-slate-600 mt-0.5">
+                  {stats.present_today} Present · {stats.late_today} Late · {stats.absent_today}{" "}
+                  Absent
+                </p>
+              </div>
+              <span className="rounded-full bg-emerald-500/15 border border-emerald-300/70 px-3 py-1 font-extrabold text-emerald-900">
+                {stats.attendance_rate}%
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
       {allergyKids.length > 0 && (
-        <div className="rounded-3xl bg-rose-500/10 backdrop-blur-md border border-rose-300/70 p-4 flex items-start gap-3 shadow-sm">
+        <div className="rounded-3xl bg-rose-500/12 backdrop-blur-md border border-rose-300/70 p-4 flex items-start gap-3 shadow-sm">
           <div className="icon-3d-badge h-9 w-9 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 text-white flex items-center justify-center shrink-0">
             <AlertTriangle className="h-4 w-4" />
           </div>

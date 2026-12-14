@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.database import get_db
-from app.models import Announcement, Attendance, Child, Classroom, FeeInvoice, LeaveRequest, User
+from app.models import AdmissionEnquiry, Announcement, Attendance, Child, Classroom, FeeInvoice, LeaveRequest, User
 from app.schemas import DashboardStats
 from app.seed import SEED_TODAY
 
@@ -55,6 +55,11 @@ def get_dashboard_stats(
 
     pending_leaves = db.scalar(select(func.count(LeaveRequest.id)).where(*leave_scope)) or 0
     total_announcements = db.scalar(select(func.count(Announcement.id))) or 0
+    new_enquiries = (
+        db.scalar(select(func.count(AdmissionEnquiry.id)).where(AdmissionEnquiry.status == "NEW")) or 0
+        if current_user.role in {"ADMIN", "TEACHER"}
+        else 0
+    )
 
     return DashboardStats(
         total_students=total_students,
@@ -67,4 +72,5 @@ def get_dashboard_stats(
         collected_fees_inr=collected_fees,
         pending_leave_requests=pending_leaves,
         total_announcements=total_announcements,
+        new_enquiries=new_enquiries,
     )

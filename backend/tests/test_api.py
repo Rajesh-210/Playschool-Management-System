@@ -176,3 +176,78 @@ def test_admin_fee_payment_and_leave_approval(client: TestClient):
     )
     assert paid_inv.status_code == 200
     assert paid_inv.json()["status"] == "PAID"
+
+
+def test_public_enquiry_conversion_and_user_management(client: TestClient):
+    enq_res = client.post(
+        "/api/v1/enquiries",
+        json={
+            "child_name": "Rohan Nair",
+            "date_of_birth": "2023-07-04",
+            "program_level": "Nursery",
+            "parent_name": "Deepa Nair",
+            "parent_phone": "+91-9848055667",
+            "parent_email": "deepa.nair@example.com",
+            "preferred_visit_date": "2026-12-20",
+            "notes": "Morning batch enquiry",
+        },
+    )
+    assert enq_res.status_code == 201
+    enq_id = enq_res.json()["id"]
+
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    listed = client.get("/api/v1/enquiries", headers=admin_headers)
+    assert listed.status_code == 200
+    assert any(item["id"] == enq_id for item in listed.json())
+
+    converted = client.post(
+        f"/api/v1/enquiries/{enq_id}/convert",
+        headers=admin_headers,
+        json={
+            "classroom_id": 2,
+            "emergency_contact_name": "Deepa Nair",
+            "emergency_contact_phone": "+91-9848055667",
+            "authorized_pickup_persons": "Deepa Nair",
+            "allergies": "None",
+        },
+    )
+    assert converted.status_code == 201
+    assert converted.json()["first_name"] == "Rohan"
+    assert converted.json()["classroom_id"] == 2
+
+    new_teacher = client.post(
+        "/api/v1/users",
+        headers=admin_headers,
+        json={
+            "full_name": "Kavya Menon",
+            "email": "kavya.teacher@eduvedha.edu",
+            "phone": "+91-9848077889",
+            "role": "TEACHER",
+            "password": "Password123!",
+        },
+    )
+    assert new_teacher.status_code == 201
+    teacher_id = new_teacher.json()["id"]
+
+    deactivated = client.patch(
+        f"/api/v1/users/{teacher_id}",
+        headers=admin_headers,
+        json={"is_active": False},
+    )
+    assert deactivated.status_code == 200
+    assert deactivated.json()["is_active"] is False
+
+    reactivated = client.patch(
+        f"/api/v1/users/{teacher_id}",
+        headers=admin_headers,
+        json={"is_active": True},
+    )
+    assert reactivated.status_code == 200
+
+    teacher_headers = _login(client, "kavya.teacher@eduvedha.edu")
+    pw_res = client.post(
+        "/api/v1/auth/change-password",
+        headers=teacher_headers,
+        json={"current_password": "Password123!", "new_password": "NewPassword456!"},
+    )
+    assert pw_res.status_code == 200
