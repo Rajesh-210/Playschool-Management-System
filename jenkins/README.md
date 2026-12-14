@@ -41,7 +41,21 @@ sudo systemctl restart jenkins
 
 ---
 
-## Configure Jenkins Plugins & Credentials
+## Configure Jenkins (Same EC2 Instance as Docker — Default)
+
+Since you already have Docker and Jenkins running on the same EC2 instance, `DEPLOY_TARGET` defaults to `local` in [Jenkinsfile](../Jenkinsfile)—**no SSH credentials or extra plugins are needed**.
+
+1. **Grant Jenkins access to Docker** (one-time on the EC2 host):
+   ```bash
+   sudo usermod -aG docker jenkins
+   sudo systemctl restart jenkins
+   ```
+2. **Verify EC2 Security Group ports:**
+   - `8080` — Jenkins UI & GitHub Webhook
+   - `3000` — Playschool Web App
+   - `8000` — FastAPI Swagger Docs (optional)
+
+## Optional: Remote EC2 Deployment via SSH (`DEPLOY_TARGET=ssh-ec2`)
 
 1. **Install Required Plugin:**
    - Go to **Manage Jenkins → Plugins → Available plugins**

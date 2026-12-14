@@ -52,3 +52,8 @@ npm run dev
 cd backend
 pytest
 ```
+
+## Jenkins CI/CD Pipeline & Setup
+
+A declarative [Jenkinsfile](./Jenkinsfile) and Jenkins server setup ([jenkins/README.md](./jenkins/README.md)) are included to run `docker compose config -q`, build & test the FastAPI backend (`pytest`), build the React frontend, and deploy to AWS EC2 via SSH ([jenkins/deploy-ec2.sh](./jenkins/deploy-ec2.sh)) or locally on the Jenkins host.
+

@@ -10,8 +10,8 @@ pipeline {
     parameters {
         choice(
             name: 'DEPLOY_TARGET',
-            choices: ['ssh-ec2', 'local', 'skip'],
-            description: 'ssh-ec2: deploy via SSH to a remote EC2 host | local: deploy on this Jenkins host | skip: CI checks only'
+            choices: ['local', 'ssh-ec2', 'skip'],
+            description: 'local: deploy on this EC2 Jenkins host | ssh-ec2: deploy via SSH to a remote EC2 host | skip: CI checks only'
         )
         string(
             name: 'EC2_HOST',
@@ -127,6 +127,7 @@ pipeline {
         always {
             sh '''
                 docker rmi -f playschool-backend:${BUILD_NUMBER} playschool-frontend:${BUILD_NUMBER} || true
+                docker image prune -f || true
             '''
         }
         success {
