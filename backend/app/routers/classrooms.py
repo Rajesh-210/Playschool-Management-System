@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.auth import get_current_user, require_roles
 from app.database import get_db
 from app.models import Classroom, User
-from app.schemas import ClassroomCreate, ClassroomOut
+from app.schemas import ClassroomCreate, ClassroomOut, ClassroomUpdate
 
 router = APIRouter(prefix="/classrooms", tags=["Classrooms"])
 
@@ -65,3 +65,33 @@ def create_classroom(
         .where(Classroom.id == room.id)
     )
     return _to_classroom_out(room)
+
+
+@router.patch("/{classroom_id}", response_model=ClassroomOut)
+def update_classroom(
+    classroom_id: int,
+    payload: ClassroomUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles("ADMIN")),
+) -> ClassroomOut:
+    """Update classroom name, capacity, or lead teacher assignment (ADMIN only)."""
+    room = db.get(Classroom, classroom_id)
+    if not room:
+        raise HTTPException(status_code=404, detail="Classroom not found")
+
+    updates = payload.model_dump(exclude_unset=True)
+    if "lead_teacher_id" in updates and updates["lead_teacher_id"] is not None:
+        teacher = db.get(User, updates["lead_teacher_id"])
+        if not teacher or teacher.role not in {"TEACHER", "ADMIN"}:
+            raise HTTPException(status_code=400, detail="Valid teacher user is required")
+
+    for field, value in updates.items():
+        setattr(room, field, value.strip() if isinstance(value, str) else value)
+
+    db.commit()
+    loaded = db.scalar(
+        select(Classroom)
+        .options(joinedload(Classroom.lead_teacher), joinedload(Classroom.children))
+        .where(Classroom.id == room.id)
+    )
+    return _to_classroom_out(loaded)

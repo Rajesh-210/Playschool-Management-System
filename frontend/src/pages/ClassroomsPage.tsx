@@ -70,6 +70,21 @@ export const ClassroomsPage: React.FC = () => {
     }
   };
 
+  const handleAssignTeacher = async (classroomId: number, teacherId: string) => {
+    setError("");
+    try {
+      await apiRequest<Classroom>(`/classrooms/${classroomId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          lead_teacher_id: teacherId ? Number(teacherId) : null,
+        }),
+      });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to assign teacher");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
@@ -177,9 +192,25 @@ export const ClassroomsPage: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full bg-white/25 border border-white/40 px-2.5 py-0.5 text-[11px] font-bold text-white shrink-0">
-                  {room.lead_teacher_name || "Unassigned"}
-                </span>
+                {user?.role === "ADMIN" ? (
+                  <select
+                    value={room.lead_teacher_id ? String(room.lead_teacher_id) : ""}
+                    onChange={(e) => handleAssignTeacher(room.id, e.target.value)}
+                    className="rounded-full bg-white/25 border border-white/40 px-2.5 py-0.5 text-[11px] font-bold text-white focus:outline-none [&>option]:text-slate-900"
+                    title="Assign Lead Teacher"
+                  >
+                    <option value="">Unassigned</option>
+                    {teachers.map((t) => (
+                      <option key={t.id} value={String(t.id)}>
+                        {t.full_name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="rounded-full bg-white/25 border border-white/40 px-2.5 py-0.5 text-[11px] font-bold text-white shrink-0">
+                    {room.lead_teacher_name || "Unassigned"}
+                  </span>
+                )}
               </div>
 
               <div className="rounded-2xl bg-white/18 border border-white/30 p-3.5">

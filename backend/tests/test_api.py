@@ -190,6 +190,19 @@ def test_admin_fee_payment_and_leave_approval(client: TestClient):
     assert paid_inv.status_code == 200
     assert paid_inv.json()["status"] == "PAID"
 
+    # Admin edits mistaken invoice and deletes duplicate
+    edited_inv = client.patch(
+        f"/api/v1/fees/{inv_id}",
+        headers=admin_headers,
+        json={"tuition_amount": 6000, "notes": "Updated tuition amount"},
+    )
+    assert edited_inv.status_code == 200
+    assert edited_inv.json()["total_amount"] == 7500.0
+
+    del_inv = client.delete(f"/api/v1/fees/{inv_id}", headers=admin_headers)
+    assert del_inv.status_code == 200
+    assert del_inv.json()["message"] == "Invoice deleted successfully"
+
 
 def test_public_enquiry_conversion_and_user_management(client: TestClient):
     enq_res = client.post(
@@ -296,6 +309,15 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
     assert room_12.status_code == 201
     assert room_12.json()["program_level"] == "12th Std"
 
+    # Assign teacher to classroom
+    assign_res = client.patch(
+        f"/api/v1/classrooms/{room_12.json()['id']}",
+        headers=admin_headers,
+        json={"lead_teacher_id": teacher_id},
+    )
+    assert assign_res.status_code == 200
+    assert assign_res.json()["lead_teacher_id"] == teacher_id
+
     # Verify tiered fee structure & 1-click Joining + 3-Term Fee Plan generation
     tiers_res = client.get("/api/v1/fees/structure", headers=admin_headers)
     assert tiers_res.status_code == 200
@@ -344,3 +366,13 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
         db.refresh(inv1)
         assert inv1.total_amount == Decimal("32000.00")
         assert inv1.admission_fee == Decimal("5000.00")
+
+        # Verify clean production reset keeps only ADMIN + classrooms
+        from app.models import Child, User
+        from app.reset_db import reset_to_clean_school
+
+        reset_to_clean_school(db)
+        assert db.scalar(select(Child.id).limit(1)) is None
+        remaining_users = list(db.scalars(select(User)).all())
+        assert len(remaining_users) == 1
+        assert remaining_users[0].role == "ADMIN"

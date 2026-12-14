@@ -12,6 +12,7 @@ from app.models import Child, FeeInvoice, User
 from app.schemas import (
     FeeInvoiceCreate,
     FeeInvoiceOut,
+    FeeInvoiceUpdate,
     FeePaymentUpdate,
     FeePlanGenerateRequest,
     FeeTierOut,
@@ -384,3 +385,64 @@ def update_invoice_payment(
         .where(FeeInvoice.id == invoice.id)
     )
     return _to_invoice_out(loaded)
+
+
+@router.patch("/{invoice_id}", response_model=FeeInvoiceOut)
+def update_invoice(
+    invoice_id: int,
+    payload: FeeInvoiceUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles("ADMIN")),
+) -> FeeInvoiceOut:
+    """Edit an invoice's amounts, due date, status, or notes and recalculate total (ADMIN only)."""
+    invoice = db.get(FeeInvoice, invoice_id)
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        setattr(invoice, field, value.strip() if isinstance(value, str) else value)
+
+    invoice.total_amount = (
+        invoice.admission_fee
+        + invoice.books_uniform_fee
+        + invoice.activity_fee
+        + invoice.tuition_amount
+        + invoice.meal_transport_amount
+    )
+
+    if invoice.status == "PAID":
+        if not invoice.payment_method:
+            invoice.payment_method = "UPI"
+        if invoice.paid_date is None:
+            invoice.paid_date = date.today()
+    elif "status" in updates:
+        invoice.payment_method = ""
+        invoice.paid_date = None
+
+    db.commit()
+    loaded = db.scalar(
+        select(FeeInvoice)
+        .options(
+            joinedload(FeeInvoice.child).joinedload(Child.parent),
+            joinedload(FeeInvoice.child).joinedload(Child.classroom),
+        )
+        .where(FeeInvoice.id == invoice.id)
+    )
+    return _to_invoice_out(loaded)
+
+
+@router.delete("/{invoice_id}")
+def delete_invoice(
+    invoice_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles("ADMIN")),
+) -> dict[str, str]:
+    """Delete a mistaken fee invoice (ADMIN only)."""
+    invoice = db.get(FeeInvoice, invoice_id)
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    db.delete(invoice)
+    db.commit()
+    return {"message": "Invoice deleted successfully"}

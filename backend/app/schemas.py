@@ -72,6 +72,12 @@ class ClassroomCreate(ClassroomBase):
     pass
 
 
+class ClassroomUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=80)
+    capacity: int | None = Field(default=None, ge=1, le=100)
+    lead_teacher_id: int | None = None
+
+
 class ClassroomOut(ClassroomBase):
     id: int
     lead_teacher_name: str | None = None
@@ -200,6 +206,19 @@ class FeePaymentUpdate(BaseModel):
     status: InvoiceStatus
     payment_method: str = "UPI"
     paid_date: date | None = None
+
+
+class FeeInvoiceUpdate(BaseModel):
+    billing_month: str | None = Field(default=None, min_length=3, max_length=120)
+    admission_fee: Decimal | None = Field(default=None, ge=0)
+    books_uniform_fee: Decimal | None = Field(default=None, ge=0)
+    activity_fee: Decimal | None = Field(default=None, ge=0)
+    tuition_amount: Decimal | None = Field(default=None, ge=0)
+    meal_transport_amount: Decimal | None = Field(default=None, ge=0)
+    due_date: date | None = None
+    status: InvoiceStatus | None = None
+    payment_method: str | None = None
+    notes: str | None = None
 
 
 class FeeInvoiceOut(BaseModel):

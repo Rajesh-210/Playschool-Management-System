@@ -5,9 +5,11 @@ import {
   ChevronUp,
   IndianRupee,
   Layers,
+  Pencil,
   Plus,
   Printer,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import { apiRequest, formatINR } from "../api/client";
@@ -25,6 +27,20 @@ export const FeesPage: React.FC = () => {
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [receiptInvoice, setReceiptInvoice] = useState<FeeInvoice | null>(null);
+  const [editingInvoice, setEditingInvoice] = useState<FeeInvoice | null>(null);
+  const [confirmDeleteInvoice, setConfirmDeleteInvoice] = useState<FeeInvoice | null>(null);
+  const [editForm, setEditForm] = useState({
+    billing_month: "",
+    due_date: "",
+    admission_fee: "0",
+    books_uniform_fee: "0",
+    activity_fee: "0",
+    tuition_amount: "0",
+    meal_transport_amount: "0",
+    status: "PENDING" as "PAID" | "PENDING" | "OVERDUE",
+    payment_method: "UPI",
+    notes: "",
+  });
   const [error, setError] = useState("");
 
   const [planForm, setPlanForm] = useState({
@@ -122,6 +138,67 @@ export const FeesPage: React.FC = () => {
       body: JSON.stringify({ status: "PAID", payment_method: method }),
     });
     await loadData();
+  };
+
+  const openEditModal = (inv: FeeInvoice) => {
+    setError("");
+    setEditingInvoice(inv);
+    setEditForm({
+      billing_month: inv.billing_month,
+      due_date: inv.due_date,
+      admission_fee: String(inv.admission_fee),
+      books_uniform_fee: String(inv.books_uniform_fee),
+      activity_fee: String(inv.activity_fee),
+      tuition_amount: String(inv.tuition_amount),
+      meal_transport_amount: String(inv.meal_transport_amount),
+      status: inv.status,
+      payment_method: inv.payment_method || "UPI",
+      notes: inv.notes || "",
+    });
+  };
+
+  const handleEditSave = async (e: React.FormEvent, openReceiptAfter = false) => {
+    e.preventDefault();
+    if (!editingInvoice) return;
+    setError("");
+    try {
+      const updated = await apiRequest<FeeInvoice>(`/fees/${editingInvoice.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          billing_month: editForm.billing_month,
+          due_date: editForm.due_date,
+          admission_fee: Number(editForm.admission_fee || 0),
+          books_uniform_fee: Number(editForm.books_uniform_fee || 0),
+          activity_fee: Number(editForm.activity_fee || 0),
+          tuition_amount: Number(editForm.tuition_amount || 0),
+          meal_transport_amount: Number(editForm.meal_transport_amount || 0),
+          status: editForm.status,
+          payment_method: editForm.status === "PAID" ? editForm.payment_method : "",
+          notes: editForm.notes,
+        }),
+      });
+      setEditingInvoice(null);
+      await loadData();
+      if (openReceiptAfter) {
+        setReceiptInvoice(updated);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update invoice");
+    }
+  };
+
+  const handleDeleteInvoice = async () => {
+    if (!confirmDeleteInvoice) return;
+    setError("");
+    try {
+      await apiRequest<{ message: string }>(`/fees/${confirmDeleteInvoice.id}`, {
+        method: "DELETE",
+      });
+      setConfirmDeleteInvoice(null);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete invoice");
+    }
   };
 
   const totalCollected = invoices
@@ -397,6 +474,25 @@ export const FeesPage: React.FC = () => {
                         <Printer className="h-3.5 w-3.5 text-sky-600" />
                         Receipt
                       </button>
+                      {user?.role === "ADMIN" && (
+                        <>
+                          <button
+                            onClick={() => openEditModal(inv)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-white/80 border border-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-white shadow-xs"
+                            title="Edit & Regenerate Receipt"
+                          >
+                            <Pencil className="h-3.5 w-3.5 text-teal-600" />
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => setConfirmDeleteInvoice(inv)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-rose-500/15 border border-rose-300/70 px-2.5 py-1.5 text-xs font-bold text-rose-800 hover:bg-rose-500/25"
+                            title="Delete Invoice"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
                     </td>
                   </tr>
                 );
@@ -727,6 +823,202 @@ export const FeesPage: React.FC = () => {
               >
                 <Printer className="h-3.5 w-3.5" />
                 Print Receipt
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit & Regenerate Invoice Modal */}
+      {editingInvoice && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+          <form
+            onSubmit={(e) => handleEditSave(e, true)}
+            className="glass-panel bg-white/95 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-extrabold text-slate-900">
+                  Edit Invoice {editingInvoice.invoice_number}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {editingInvoice.child_name} ({editingInvoice.program_level})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingInvoice(null)}
+                className="rounded-full p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-600 mb-1">Term / Description</label>
+                <input
+                  required
+                  value={editForm.billing_month}
+                  onChange={(e) => setEditForm({ ...editForm, billing_month: e.target.value })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Admission Fee (INR)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editForm.admission_fee}
+                  onChange={(e) => setEditForm({ ...editForm, admission_fee: e.target.value })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Books & Uniform (INR)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editForm.books_uniform_fee}
+                  onChange={(e) => setEditForm({ ...editForm, books_uniform_fee: e.target.value })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Activity Fee (INR)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editForm.activity_fee}
+                  onChange={(e) => setEditForm({ ...editForm, activity_fee: e.target.value })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Tuition Fee (INR)</label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={editForm.tuition_amount}
+                  onChange={(e) => setEditForm({ ...editForm, tuition_amount: e.target.value })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Due Date</label>
+                <input
+                  type="date"
+                  required
+                  value={editForm.due_date}
+                  onChange={(e) => setEditForm({ ...editForm, due_date: e.target.value })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Status</label>
+                <select
+                  value={editForm.status}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      status: e.target.value as "PAID" | "PENDING" | "OVERDUE",
+                    })
+                  }
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                >
+                  <option value="PENDING">PENDING</option>
+                  <option value="PAID">PAID</option>
+                  <option value="OVERDUE">OVERDUE</option>
+                </select>
+              </div>
+              {editForm.status === "PAID" && (
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-600 mb-1">Payment Method</label>
+                  <select
+                    value={editForm.payment_method}
+                    onChange={(e) => setEditForm({ ...editForm, payment_method: e.target.value })}
+                    className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                  >
+                    <option value="UPI">UPI</option>
+                    <option value="Card">Card</option>
+                    <option value="Cash">Cash</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                  </select>
+                </div>
+              )}
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-600 mb-1">Notes</label>
+                <input
+                  value={editForm.notes}
+                  onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-teal-500/10 border border-teal-200 px-4 py-2.5 flex justify-between items-center text-sm font-extrabold text-teal-950">
+              <span>Updated Total</span>
+              <span>
+                {formatINR(
+                  Number(editForm.admission_fee || 0) +
+                    Number(editForm.books_uniform_fee || 0) +
+                    Number(editForm.activity_fee || 0) +
+                    Number(editForm.tuition_amount || 0) +
+                    Number(editForm.meal_transport_amount || 0)
+                )}
+              </span>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setEditingInvoice(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="glass-btn-primary rounded-xl px-4 py-2 text-xs font-bold">
+                Save & Regenerate Receipt
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Delete Invoice Confirmation Modal */}
+      {confirmDeleteInvoice && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+          <div className="glass-panel bg-white/95 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-slate-900">
+                Delete {confirmDeleteInvoice.invoice_number}?
+              </h3>
+              <button
+                onClick={() => setConfirmDeleteInvoice(null)}
+                className="rounded-full p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              This will permanently remove the{" "}
+              <strong>{formatINR(confirmDeleteInvoice.total_amount)}</strong> invoice for{" "}
+              <strong>{confirmDeleteInvoice.child_name}</strong> ({confirmDeleteInvoice.status}).
+              After deleting, you can create a new invoice or generate a fresh 3-term fee plan.
+            </p>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                onClick={() => setConfirmDeleteInvoice(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteInvoice}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700"
+              >
+                Delete Invoice
               </button>
             </div>
           </div>

@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.config import get_settings
 from app.database import SessionLocal
 from app.migrate import run_migrations
+from app.reset_db import ensure_minimal_admin_and_classrooms
 from app.routers import (
     announcements,
     attendance,
@@ -29,11 +30,13 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Run Alembic migrations and seed demo data on startup."""
+    """Run Alembic migrations and initialize either demo seed or clean Admin + classrooms."""
     run_migrations()
-    if settings.seed_on_startup:
-        with SessionLocal() as db:
+    with SessionLocal() as db:
+        if settings.seed_on_startup:
             seed_database(db)
+        else:
+            ensure_minimal_admin_and_classrooms(db)
     yield
 
 
