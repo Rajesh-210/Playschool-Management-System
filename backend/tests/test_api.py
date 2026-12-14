@@ -68,7 +68,7 @@ def test_admin_seeded_dashboard_and_students(client: TestClient):
     assert body["total_students"] == 6
     assert body["total_classrooms"] == 9
     assert body["collected_fees_inr"] == 71000.0
-    assert body["pending_fees_inr"] == 29500.0
+    assert body["pending_fees_inr"] == 43500.0
 
     students = client.get("/api/v1/children", headers=headers)
     assert students.status_code == 200
@@ -325,3 +325,21 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
     assert plan[0]["total_amount"] == 25000.0
     assert plan[1]["tuition_amount"] == 16500.0
     assert plan[2]["tuition_amount"] == 16500.0
+
+    # Verify legacy seeded invoice upgrade helper works idempotently
+    from decimal import Decimal
+    from sqlalchemy import select
+    from app.database import SessionLocal
+    from app.models import FeeInvoice
+    from app.seed import _sync_legacy_seeded_invoices
+
+    with SessionLocal() as db:
+        inv1 = db.scalar(select(FeeInvoice).where(FeeInvoice.invoice_number == "INV-2026-1201"))
+        inv1.total_amount = Decimal("7000.00")
+        inv1.admission_fee = Decimal("0.00")
+        inv1.notes = ""
+        db.commit()
+        _sync_legacy_seeded_invoices(db)
+        db.refresh(inv1)
+        assert inv1.total_amount == Decimal("25000.00")
+        assert inv1.admission_fee == Decimal("5000.00")

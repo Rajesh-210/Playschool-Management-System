@@ -39,6 +39,7 @@ def seed_database(db: Session) -> None:
         if changed:
             db.commit()
         _ensure_primary_classrooms(db)
+        _sync_legacy_seeded_invoices(db)
         _seed_enquiries_if_empty(db)
         return
 
@@ -418,6 +419,21 @@ def seed_database(db: Session) -> None:
             payment_method="Card",
             notes="UKG: Term 1 installment.",
         ),
+        FeeInvoice(
+            invoice_number="INV-2026-1206",
+            child_id=kabir.id,
+            invoice_type="TERM_1",
+            billing_month="Term 1 Tuition (Month 1–3)",
+            admission_fee=Decimal("0.00"),
+            books_uniform_fee=Decimal("0.00"),
+            activity_fee=Decimal("0.00"),
+            tuition_amount=Decimal("14000.00"),
+            meal_transport_amount=Decimal("0.00"),
+            total_amount=Decimal("14000.00"),
+            due_date=date(2026, 12, 10),
+            status="PENDING",
+            notes="Playgroup: Term 1 installment.",
+        ),
     ]
     db.add_all(invoices)
 
@@ -490,6 +506,96 @@ def _ensure_primary_classrooms(db: Session) -> None:
             )
             added = True
     if added:
+        db.commit()
+
+
+def _sync_legacy_seeded_invoices(db: Session) -> None:
+    """Upgrade legacy Dec 2026 demo invoices on existing DBs to the new Edu Vedha fee structure."""
+    legacy_updates = {
+        "INV-2026-1201": {
+            "old_total": Decimal("7000.00"),
+            "invoice_type": "JOINING_DAY",
+            "billing_month": "Joining Day (Adm + Books + Activity + 50% Term 1)",
+            "admission_fee": Decimal("5000.00"),
+            "books_uniform_fee": Decimal("10000.00"),
+            "activity_fee": Decimal("3000.00"),
+            "tuition_amount": Decimal("7000.00"),
+            "meal_transport_amount": Decimal("0.00"),
+            "total_amount": Decimal("25000.00"),
+            "notes": "Nursery: 50% Term 1 on joining day; Activities cover Tours, Picnics, Drawing, Dance & Taekwondo.",
+        },
+        "INV-2026-1202": {
+            "old_total": Decimal("6000.00"),
+            "invoice_type": "JOINING_DAY",
+            "billing_month": "Joining Day (Adm + Books + Activity + Full Term 1)",
+            "admission_fee": Decimal("5000.00"),
+            "books_uniform_fee": Decimal("10000.00"),
+            "activity_fee": Decimal("3000.00"),
+            "tuition_amount": Decimal("14000.00"),
+            "meal_transport_amount": Decimal("0.00"),
+            "total_amount": Decimal("32000.00"),
+            "notes": "Playgroup: Joining package + Full Term 1 Tuition.",
+        },
+        "INV-2026-1203": {
+            "old_total": Decimal("7500.00"),
+            "invoice_type": "TERM_2",
+            "billing_month": "Term 2 Tuition (Month 4–6)",
+            "admission_fee": Decimal("0.00"),
+            "books_uniform_fee": Decimal("0.00"),
+            "activity_fee": Decimal("0.00"),
+            "tuition_amount": Decimal("16500.00"),
+            "meal_transport_amount": Decimal("0.00"),
+            "total_amount": Decimal("16500.00"),
+            "notes": "LKG: Remaining Term 2 tuition installment.",
+        },
+        "INV-2026-1204": {
+            "old_total": Decimal("7000.00"),
+            "invoice_type": "TERM_2",
+            "billing_month": "Term 2 Tuition (Month 4–6)",
+            "admission_fee": Decimal("0.00"),
+            "books_uniform_fee": Decimal("0.00"),
+            "activity_fee": Decimal("0.00"),
+            "tuition_amount": Decimal("13000.00"),
+            "meal_transport_amount": Decimal("0.00"),
+            "total_amount": Decimal("13000.00"),
+            "notes": "Nursery: Term 2 installment.",
+        },
+        "INV-2026-1205": {
+            "old_total": Decimal("8000.00"),
+            "invoice_type": "TERM_1",
+            "billing_month": "Term 1 Tuition (Month 1–3)",
+            "admission_fee": Decimal("0.00"),
+            "books_uniform_fee": Decimal("0.00"),
+            "activity_fee": Decimal("0.00"),
+            "tuition_amount": Decimal("14000.00"),
+            "meal_transport_amount": Decimal("0.00"),
+            "total_amount": Decimal("14000.00"),
+            "notes": "UKG: Term 1 installment.",
+        },
+        "INV-2026-1206": {
+            "old_total": Decimal("6000.00"),
+            "invoice_type": "TERM_1",
+            "billing_month": "Term 1 Tuition (Month 1–3)",
+            "admission_fee": Decimal("0.00"),
+            "books_uniform_fee": Decimal("0.00"),
+            "activity_fee": Decimal("0.00"),
+            "tuition_amount": Decimal("14000.00"),
+            "meal_transport_amount": Decimal("0.00"),
+            "total_amount": Decimal("14000.00"),
+            "notes": "Playgroup: Term 1 installment.",
+        },
+    }
+
+    changed = False
+    for inv_num, values in legacy_updates.items():
+        inv = db.scalar(select(FeeInvoice).where(FeeInvoice.invoice_number == inv_num))
+        if inv and inv.notes == "" and inv.total_amount == values["old_total"]:
+            for key, val in values.items():
+                if key != "old_total":
+                    setattr(inv, key, val)
+            changed = True
+
+    if changed:
         db.commit()
 
 
