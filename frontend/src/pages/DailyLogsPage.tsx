@@ -1,14 +1,37 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, BookOpenCheck, Plus, Utensils } from "lucide-react";
+import {
+  AlertTriangle,
+  Moon,
+  Palette,
+  Plus,
+  Smile,
+  Sparkles,
+  Utensils,
+} from "lucide-react";
 import { apiRequest } from "../api/client";
-import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
-import type { Child, DailyLog } from "../types";
+import type { Child, Classroom, DailyLog } from "../types";
+
+const AVATAR_GRADIENTS = [
+  "from-amber-400 to-orange-500",
+  "from-sky-400 to-blue-600",
+  "from-violet-400 to-purple-600",
+  "from-emerald-400 to-teal-600",
+];
+
+const MOOD_PILLS: Record<string, string> = {
+  Happy: "bg-amber-400/20 border-amber-300/70 text-amber-900",
+  Calm: "bg-sky-400/20 border-sky-300/70 text-sky-900",
+  Sleepy: "bg-violet-400/20 border-violet-300/70 text-violet-900",
+  Fussy: "bg-rose-400/20 border-rose-300/70 text-rose-900",
+};
 
 export const DailyLogsPage: React.FC = () => {
   const { user } = useAuth();
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [children, setChildren] = useState<Child[]>([]);
+  const [classrooms, setClassrooms] = useState<Classroom[]>([]);
+  const [roomFilter, setRoomFilter] = useState("ALL");
   const [showForm, setShowForm] = useState(false);
 
   const [form, setForm] = useState({
@@ -24,12 +47,14 @@ export const DailyLogsPage: React.FC = () => {
   });
 
   const loadData = async () => {
-    const [logList, kids] = await Promise.all([
+    const [logList, kids, rooms] = await Promise.all([
       apiRequest<DailyLog[]>("/daily-logs"),
       apiRequest<Child[]>("/children"),
+      apiRequest<Classroom[]>("/classrooms"),
     ]);
     setLogs(logList);
     setChildren(kids);
+    setClassrooms(rooms);
     if (kids.length > 0 && form.child_id === 0) {
       setForm((prev) => ({ ...prev, child_id: kids[0].id }));
     }
@@ -59,24 +84,57 @@ export const DailyLogsPage: React.FC = () => {
     await loadData();
   };
 
+  const filteredLogs = logs.filter(
+    (log) => roomFilter === "ALL" || log.classroom_name === roomFilter
+  );
+
   return (
     <div className="space-y-6">
       <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900">Daily Activity Diary</h2>
+          <h2 className="text-2xl font-extrabold text-slate-900">Parent Daily Activity Diary</h2>
           <p className="text-sm text-slate-600">
-            Meals, naps, potty updates, mood, and classroom learning notes shared with parents.
+            Meals, naps, potty updates, mood, and classroom learning highlights shared with parents.
           </p>
         </div>
-        {canCreate && (
+        <div className="flex flex-wrap items-center gap-2">
+          {canCreate && (
+            <button
+              onClick={() => setShowForm((s) => !s)}
+              className="glass-btn-primary inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-sm font-bold"
+            >
+              <Plus className="h-4 w-4" />
+              {showForm ? "Close" : "Add Entry"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Classroom Filter Pills */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => setRoomFilter("ALL")}
+          className={`rounded-2xl px-4 py-1.5 text-xs font-bold transition ${
+            roomFilter === "ALL"
+              ? "glass-btn-primary"
+              : "glass-subcard text-slate-700 hover:bg-white/85"
+          }`}
+        >
+          All Classrooms
+        </button>
+        {classrooms.map((room) => (
           <button
-            onClick={() => setShowForm((s) => !s)}
-            className="glass-btn-primary inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-sm font-bold"
+            key={room.id}
+            onClick={() => setRoomFilter(room.name)}
+            className={`rounded-2xl px-4 py-1.5 text-xs font-bold transition ${
+              roomFilter === room.name
+                ? "glass-btn-primary"
+                : "glass-subcard text-slate-700 hover:bg-white/85"
+            }`}
           >
-            <Plus className="h-4 w-4" />
-            {showForm ? "Close" : "Add Daily Report"}
+            {room.program_level} · {room.name}
           </button>
-        )}
+        ))}
       </div>
 
       {showForm && canCreate && (
@@ -166,53 +224,85 @@ export const DailyLogsPage: React.FC = () => {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {logs.map((log) => (
-          <div key={log.id} className="glass-card rounded-3xl p-5 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="icon-3d-badge h-9 w-9 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 text-white flex items-center justify-center shrink-0">
-                  <BookOpenCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-slate-900">{log.child_name}</h3>
-                  <p className="text-xs text-slate-600">
-                    {log.classroom_name} · {log.log_date} · Mood: <strong>{log.mood}</strong>
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Utensils className="h-3.5 w-3.5 text-slate-500" />
-                <StatusBadge value={log.meal_status} />
-              </div>
-            </div>
+        {filteredLogs.map((log, idx) => {
+          const initials = log.child_name
+            .split(" ")
+            .map((w) => w[0])
+            .slice(0, 2)
+            .join("")
+            .toUpperCase();
+          const avatarGradient = AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length];
+          const moodStyle = MOOD_PILLS[log.mood] || "bg-sky-400/20 border-sky-300/70 text-sky-900";
 
-            {log.allergies && log.allergies.toLowerCase() !== "none" && (
-              <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800 bg-rose-500/15 border border-rose-300/70 rounded-2xl px-3 py-1.5">
-                <AlertTriangle className="h-3.5 w-3.5" /> Allergy: {log.allergies}
+          return (
+            <div key={log.id} className="glass-card rounded-3xl p-5 space-y-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`icon-3d-badge h-11 w-11 rounded-full bg-gradient-to-br ${avatarGradient} text-white font-extrabold text-sm flex items-center justify-center shrink-0 border-2 border-white/85`}
+                  >
+                    {initials}
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-slate-900">{log.child_name}</h3>
+                    <p className="text-xs font-medium text-slate-600">
+                      {log.classroom_name} · {log.log_date}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-xs font-bold ${moodStyle}`}
+                >
+                  <Smile className="h-3.5 w-3.5" />
+                  {log.mood}
+                </span>
               </div>
-            )}
 
-            <div className="glass-subcard rounded-2xl p-3.5 text-xs text-slate-700 space-y-1.5">
-              <p>
-                <strong>Meals:</strong> {log.meal_notes || log.meal_status}
-              </p>
-              <p>
-                <strong>Nap:</strong> {log.nap_duration || "—"}
-              </p>
-              <p>
-                <strong>Potty / Diaper:</strong> {log.potty_status || "—"}
-              </p>
-              <p>
-                <strong>Activities:</strong> {log.activities_summary || "—"}
-              </p>
+              {log.allergies && log.allergies.toLowerCase() !== "none" && (
+                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800 bg-rose-500/15 border border-rose-300/70 rounded-2xl px-3 py-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5" /> Allergy: {log.allergies}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
+                <div className="glass-subcard rounded-2xl p-2.5 flex items-start gap-2">
+                  <Palette className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-slate-900">Activities</p>
+                    <p className="text-slate-600">{log.activities_summary || "—"}</p>
+                  </div>
+                </div>
+                <div className="glass-subcard rounded-2xl p-2.5 flex items-start gap-2">
+                  <Utensils className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-slate-900">Meals ({log.meal_status})</p>
+                    <p className="text-slate-600">{log.meal_notes || log.meal_status}</p>
+                  </div>
+                </div>
+                <div className="glass-subcard rounded-2xl p-2.5 flex items-start gap-2">
+                  <Moon className="h-4 w-4 text-violet-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-slate-900">Nap Time</p>
+                    <p className="text-slate-600">{log.nap_duration || "—"}</p>
+                  </div>
+                </div>
+                <div className="glass-subcard rounded-2xl p-2.5 flex items-start gap-2">
+                  <Sparkles className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-slate-900">Potty / Care</p>
+                    <p className="text-slate-600">{log.potty_status || "—"}</p>
+                  </div>
+                </div>
+              </div>
+
               {log.teacher_notes && (
-                <p className="rounded-xl bg-white/75 border border-white p-2.5 text-slate-700 italic mt-1">
+                <div className="rounded-2xl bg-sky-500/10 border border-sky-200/70 p-3 text-xs text-slate-800 italic">
                   "{log.teacher_notes}"
-                </p>
+                </div>
               )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

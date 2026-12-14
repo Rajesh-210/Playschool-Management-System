@@ -16,6 +16,13 @@ import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type { Child, Classroom, User } from "../types";
 
+const AVATAR_GRADIENTS = [
+  "from-sky-400 to-blue-600",
+  "from-violet-400 to-purple-600",
+  "from-emerald-400 to-teal-600",
+  "from-amber-400 to-orange-500",
+];
+
 export const StudentsPage: React.FC = () => {
   const { user } = useAuth();
   const [children, setChildren] = useState<Child[]>([]);
@@ -286,19 +293,32 @@ export const StudentsPage: React.FC = () => {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filteredChildren.map((child) => {
+        {filteredChildren.map((child, idx) => {
           const hasAllergy = child.allergies && child.allergies.toLowerCase() !== "none";
+          const initials = `${child.first_name[0] || ""}${child.last_name[0] || ""}`.toUpperCase();
+          const avatarGradient = AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length];
           return (
             <div key={child.id} className="glass-card rounded-3xl p-5 space-y-3">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-lg font-extrabold text-slate-900">
-                    {child.first_name} {child.last_name}
-                  </h3>
-                  <p className="text-xs font-medium text-slate-600">
-                    {child.classroom_name} ({child.program_level}) · DOB: {child.date_of_birth} · Blood:{" "}
-                    {child.blood_group}
-                  </p>
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`icon-3d-badge h-12 w-12 rounded-full bg-gradient-to-br ${avatarGradient} text-white font-extrabold text-sm flex items-center justify-center shrink-0 border-2 border-white/85`}
+                  >
+                    {initials}
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-extrabold text-slate-900">
+                      {child.first_name} {child.last_name}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                      <span className="rounded-full bg-sky-500/15 border border-sky-300/70 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
+                        {child.program_level} · {child.classroom_name}
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-600">
+                        DOB: {child.date_of_birth} · {child.blood_group}
+                      </span>
+                    </div>
+                  </div>
                 </div>
                 <StatusBadge value={child.status} />
               </div>

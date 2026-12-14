@@ -244,17 +244,29 @@ export const FeesPage: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => setReceiptInvoice(null)}
-                className="no-print rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-start gap-2">
+                {receiptInvoice.status === "PAID" && (
+                  <div className="-rotate-12 rounded-xl border-2 border-emerald-600 bg-emerald-50/90 px-3 py-1 text-center shadow-xs">
+                    <p className="text-xs font-black tracking-wider text-emerald-700 leading-tight">
+                      PAID
+                    </p>
+                    <p className="text-[10px] font-bold text-emerald-700 leading-tight">
+                      ({receiptInvoice.payment_method || "UPI"})
+                    </p>
+                  </div>
+                )}
+                <button
+                  onClick={() => setReceiptInvoice(null)}
+                  className="no-print rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center justify-between text-xs">
               <div>
-                <p className="text-slate-400 uppercase font-bold">Fee Receipt</p>
+                <p className="text-slate-400 uppercase font-bold">Official Fee Receipt</p>
                 <p className="font-mono font-bold text-slate-900 text-sm">
                   {receiptInvoice.invoice_number}
                 </p>
@@ -262,7 +274,7 @@ export const FeesPage: React.FC = () => {
               <StatusBadge value={receiptInvoice.status} />
             </div>
 
-            <div className="rounded-2xl bg-slate-50 p-4 text-xs space-y-1.5">
+            <div className="rounded-2xl bg-slate-50 p-4 text-xs space-y-1.5 border border-slate-100">
               <p>
                 <strong>Student:</strong> {receiptInvoice.child_name} (
                 {receiptInvoice.classroom_name})
@@ -282,18 +294,26 @@ export const FeesPage: React.FC = () => {
               )}
             </div>
 
-            <div className="space-y-2 text-sm">
-              <div className="flex justify-between text-slate-600">
-                <span>Tuition Fee</span>
-                <span>{formatINR(receiptInvoice.tuition_amount)}</span>
+            <div className="rounded-2xl border border-slate-200 overflow-hidden text-sm">
+              <div className="bg-slate-100 px-4 py-2 flex justify-between text-xs font-bold uppercase text-slate-600">
+                <span>Description</span>
+                <span>Amount</span>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>Meals & Transport</span>
-                <span>{formatINR(receiptInvoice.meal_transport_amount)}</span>
-              </div>
-              <div className="flex justify-between font-extrabold text-slate-900 text-base border-t border-slate-200 pt-2">
-                <span>Total Amount</span>
-                <span>{formatINR(receiptInvoice.total_amount)}</span>
+              <div className="p-4 space-y-2">
+                <div className="flex justify-between text-slate-700">
+                  <span>Tuition Fee</span>
+                  <span className="font-medium">{formatINR(receiptInvoice.tuition_amount)}</span>
+                </div>
+                <div className="flex justify-between text-slate-700">
+                  <span>Meals & Transport</span>
+                  <span className="font-medium">
+                    {formatINR(receiptInvoice.meal_transport_amount)}
+                  </span>
+                </div>
+                <div className="flex justify-between font-extrabold text-slate-900 text-base border-t border-slate-200 pt-2.5">
+                  <span>Total Amount</span>
+                  <span>{formatINR(receiptInvoice.total_amount)}</span>
+                </div>
               </div>
             </div>
 
