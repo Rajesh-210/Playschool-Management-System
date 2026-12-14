@@ -43,6 +43,11 @@ pipeline {
             defaultValue: false,
             description: 'Fail the pipeline if Trivy detects HIGH/CRITICAL OS or package CVEs'
         )
+        booleanParam(
+            name: 'ENABLE_HTTPS',
+            defaultValue: false,
+            description: 'Start Caddy HTTPS container on ports 80/443 (requires ports 80 and 443 open in EC2 Security Group)'
+        )
     }
 
     environment {
@@ -131,23 +136,26 @@ pipeline {
                 expression { return params.DEPLOY_TARGET == 'local' }
             }
             steps {
-                sh '''
-                    if [ ! -f .env ]; then
-                        cp .env.example .env
-                    fi
-                    docker compose up --build -d --remove-orphans
-                    for i in $(seq 1 12); do
-                        if curl -fsS http://localhost:3000/health; then
-                            echo ""
-                            echo "Local deployment is healthy!"
-                            exit 0
+                script {
+                    def composeProfile = params.ENABLE_HTTPS ? '--profile https' : ''
+                    sh """
+                        if [ ! -f .env ]; then
+                            cp .env.example .env
                         fi
-                        echo "Waiting for services ($i/12)..."
-                        sleep 5
-                    done
-                    docker compose logs --tail=50
-                    exit 1
-                '''
+                        docker compose ${composeProfile} up --build -d --remove-orphans
+                        for i in \$(seq 1 12); do
+                            if curl -fsS http://localhost:3000/health; then
+                                echo ""
+                                echo "Local deployment is healthy!"
+                                exit 0
+                            fi
+                            echo "Waiting for services (\$i/12)..."
+                            sleep 5
+                        done
+                        docker compose logs --tail=50
+                        exit 1
+                    """
+                }
             }
         }
     }

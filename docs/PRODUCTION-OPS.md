@@ -36,12 +36,13 @@ docker compose --profile monitoring up -d
    ./scripts/restore-postgres.sh /var/backups/playschool/playschool_YYYYMMDD_HHMMSS.sql.gz
    ```
 
-## 4. Enable HTTPS (SSL) on Port 443 with Caddy
-Once you point a domain (or free DuckDNS subdomain) to `3.80.75.215` and open port `443` & `80` in your EC2 Security Group:
-```bash
-sudo apt-get install -y caddy
-sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
-# Edit /etc/caddy/Caddyfile with your real domain name, then:
-sudo systemctl reload caddy
-```
-Caddy automatically provisions and renews free Let's Encrypt TLS certificates.
+## 4. Enable Free HTTPS (SSL) on Port 443 with Caddy + `sslip.io`
+`sslip.io`, Let's Encrypt, and Caddy are **100% free** (no domain purchase required).
+
+1. Open inbound ports **`80`** and **`443`** (`0.0.0.0/0`) in your **AWS EC2 Security Group**.
+2. Either check **`ENABLE_HTTPS`** in Jenkins **Build with Parameters**, or run on EC2:
+   ```bash
+   docker compose --profile https up -d
+   ```
+3. Open **`https://3.80.75.215.sslip.io`** — Caddy automatically provisions and renews your free Let's Encrypt TLS certificate (persisted in the `caddy_data` volume).
+4. Later, if you buy a custom domain, simply set `APP_DOMAIN=yourdomain.com` in `.env` and re-run `docker compose --profile https up -d`.

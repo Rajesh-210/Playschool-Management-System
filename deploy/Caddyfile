@@ -1,8 +1,6 @@
-# Replace playschool.yourdomain.com with your real domain (or DuckDNS subdomain)
-# pointing to your EC2 Public IP (e.g. 3.80.75.215).
-# Caddy automatically issues and renews free Let's Encrypt HTTPS certificates.
-
-playschool.yourdomain.com {
+# Free automatic HTTPS using sslip.io (or your own domain via APP_DOMAIN in .env)
+# Let's Encrypt + Caddy + sslip.io are 100% free.
+{$APP_DOMAIN:3.80.75.215.sslip.io} {
     encode gzip
-    reverse_proxy localhost:3000
+    reverse_proxy frontend:80
 }
