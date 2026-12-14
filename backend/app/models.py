@@ -134,14 +134,18 @@ class DailyLog(Base):
 
 
 class FeeInvoice(Base):
-    """Monthly tuition & ancillary fee invoice in INR."""
+    """Itemized tuition, joining-day & term fee invoice in INR."""
 
     __tablename__ = "fee_invoices"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     invoice_number: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
     child_id: Mapped[int] = mapped_column(ForeignKey("children.id"), nullable=False, index=True)
-    billing_month: Mapped[str] = mapped_column(String(40), nullable=False)
+    invoice_type: Mapped[str] = mapped_column(String(30), nullable=False, default="TERM_1")
+    billing_month: Mapped[str] = mapped_column(String(60), nullable=False)
+    admission_fee: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    books_uniform_fee: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    activity_fee: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     tuition_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     meal_transport_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("0.00"))
     total_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
@@ -149,6 +153,7 @@ class FeeInvoice(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING")  # PAID, PENDING, OVERDUE
     paid_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     payment_method: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
     child: Mapped["Child"] = relationship("Child", back_populates="fee_invoices")
 

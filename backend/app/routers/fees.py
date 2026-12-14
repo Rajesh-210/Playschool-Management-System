@@ -1,6 +1,7 @@
-"""Fee billing and INR invoice management routes."""
+"""Tiered fee structure, 3-term billing, and INR invoice management routes."""
 
-from datetime import date
+from datetime import date, timedelta
+from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
@@ -8,9 +9,91 @@ from sqlalchemy.orm import Session, joinedload
 from app.auth import get_current_user, require_roles
 from app.database import get_db
 from app.models import Child, FeeInvoice, User
-from app.schemas import FeeInvoiceCreate, FeeInvoiceOut, FeePaymentUpdate
+from app.schemas import (
+    FeeInvoiceCreate,
+    FeeInvoiceOut,
+    FeePaymentUpdate,
+    FeePlanGenerateRequest,
+    FeeTierOut,
+)
 
 router = APIRouter(prefix="/fees", tags=["Fees & Billing"])
+
+FEE_TIERS: list[dict] = [
+    {
+        "tier_name": "Pre-Primary (Playgroup – UKG)",
+        "standards": ["Playgroup", "Nursery", "LKG", "UKG"],
+        "annual_tuition": Decimal("40000.00"),
+        "term_1_tuition": Decimal("14000.00"),
+        "term_2_tuition": Decimal("13000.00"),
+        "term_3_tuition": Decimal("13000.00"),
+        "admission_fee": Decimal("5000.00"),
+        "books_uniform_fee": Decimal("10000.00"),
+        "activity_fee": Decimal("3000.00"),
+    },
+    {
+        "tier_name": "Primary Junior (1st & 2nd Std)",
+        "standards": ["1st Std", "2nd Std"],
+        "annual_tuition": Decimal("46000.00"),
+        "term_1_tuition": Decimal("16000.00"),
+        "term_2_tuition": Decimal("15000.00"),
+        "term_3_tuition": Decimal("15000.00"),
+        "admission_fee": Decimal("5000.00"),
+        "books_uniform_fee": Decimal("11000.00"),
+        "activity_fee": Decimal("3500.00"),
+    },
+    {
+        "tier_name": "Primary Middle (3rd & 4th Std)",
+        "standards": ["3rd Std", "4th Std"],
+        "annual_tuition": Decimal("50000.00"),
+        "term_1_tuition": Decimal("18000.00"),
+        "term_2_tuition": Decimal("16000.00"),
+        "term_3_tuition": Decimal("16000.00"),
+        "admission_fee": Decimal("5000.00"),
+        "books_uniform_fee": Decimal("12000.00"),
+        "activity_fee": Decimal("4000.00"),
+    },
+    {
+        "tier_name": "Primary Senior (5th Std)",
+        "standards": ["5th Std"],
+        "annual_tuition": Decimal("54000.00"),
+        "term_1_tuition": Decimal("18000.00"),
+        "term_2_tuition": Decimal("18000.00"),
+        "term_3_tuition": Decimal("18000.00"),
+        "admission_fee": Decimal("5000.00"),
+        "books_uniform_fee": Decimal("12500.00"),
+        "activity_fee": Decimal("4000.00"),
+    },
+    {
+        "tier_name": "Middle School (6th – 8th Std)",
+        "standards": ["6th Std", "7th Std", "8th Std"],
+        "annual_tuition": Decimal("60000.00"),
+        "term_1_tuition": Decimal("20000.00"),
+        "term_2_tuition": Decimal("20000.00"),
+        "term_3_tuition": Decimal("20000.00"),
+        "admission_fee": Decimal("5000.00"),
+        "books_uniform_fee": Decimal("13500.00"),
+        "activity_fee": Decimal("4500.00"),
+    },
+    {
+        "tier_name": "High & Senior (9th – 12th Std)",
+        "standards": ["9th Std", "10th Std", "11th Std", "12th Std"],
+        "annual_tuition": Decimal("68000.00"),
+        "term_1_tuition": Decimal("24000.00"),
+        "term_2_tuition": Decimal("22000.00"),
+        "term_3_tuition": Decimal("22000.00"),
+        "admission_fee": Decimal("5000.00"),
+        "books_uniform_fee": Decimal("15000.00"),
+        "activity_fee": Decimal("5000.00"),
+    },
+]
+
+
+def _get_tier_for_program(program_level: str) -> dict:
+    for tier in FEE_TIERS:
+        if program_level in tier["standards"]:
+            return tier
+    return FEE_TIERS[0]
 
 
 def _to_invoice_out(inv: FeeInvoice) -> FeeInvoiceOut:
@@ -22,7 +105,12 @@ def _to_invoice_out(inv: FeeInvoice) -> FeeInvoiceOut:
         child_name=f"{child.first_name} {child.last_name}" if child else "",
         parent_name=child.parent.full_name if child and child.parent else "",
         classroom_name=child.classroom.name if child and child.classroom else "",
+        program_level=child.classroom.program_level if child and child.classroom else "",
+        invoice_type=inv.invoice_type,
         billing_month=inv.billing_month,
+        admission_fee=float(inv.admission_fee),
+        books_uniform_fee=float(inv.books_uniform_fee),
+        activity_fee=float(inv.activity_fee),
         tuition_amount=float(inv.tuition_amount),
         meal_transport_amount=float(inv.meal_transport_amount),
         total_amount=float(inv.total_amount),
@@ -30,7 +118,34 @@ def _to_invoice_out(inv: FeeInvoice) -> FeeInvoiceOut:
         status=inv.status,
         paid_date=inv.paid_date,
         payment_method=inv.payment_method,
+        notes=inv.notes,
     )
+
+
+@router.get("/structure", response_model=list[FeeTierOut])
+def get_fee_structure(_: User = Depends(get_current_user)) -> list[FeeTierOut]:
+    """Return official Edu Vedha tiered fee structure per standard."""
+    out: list[FeeTierOut] = []
+    for t in FEE_TIERS:
+        total_y1 = (
+            t["annual_tuition"] + t["admission_fee"] + t["books_uniform_fee"] + t["activity_fee"]
+        )
+        out.append(
+            FeeTierOut(
+                tier_name=t["tier_name"],
+                standards=t["standards"],
+                annual_tuition=float(t["annual_tuition"]),
+                term_1_tuition=float(t["term_1_tuition"]),
+                min_joining_tuition=float(t["term_1_tuition"] / Decimal("2")),
+                term_2_tuition=float(t["term_2_tuition"]),
+                term_3_tuition=float(t["term_3_tuition"]),
+                admission_fee=float(t["admission_fee"]),
+                books_uniform_fee=float(t["books_uniform_fee"]),
+                activity_fee=float(t["activity_fee"]),
+                total_year_1=float(total_y1),
+            )
+        )
+    return out
 
 
 @router.get("", response_model=list[FeeInvoiceOut])
@@ -64,24 +179,35 @@ def create_invoice(
     db: Session = Depends(get_db),
     _: User = Depends(require_roles("ADMIN")),
 ) -> FeeInvoiceOut:
-    """Generate a new INR fee invoice for a student (ADMIN only)."""
+    """Generate a new itemized INR fee invoice for a student (ADMIN only)."""
     child = db.get(Child, payload.child_id)
     if not child:
         raise HTTPException(status_code=404, detail="Student not found")
 
     next_seq = (db.scalar(select(func.max(FeeInvoice.id))) or 0) + 1201
     invoice_number = f"INV-{payload.due_date.year}-{next_seq}"
-    total_amount = payload.tuition_amount + payload.meal_transport_amount
+    total_amount = (
+        payload.admission_fee
+        + payload.books_uniform_fee
+        + payload.activity_fee
+        + payload.tuition_amount
+        + payload.meal_transport_amount
+    )
 
     invoice = FeeInvoice(
         invoice_number=invoice_number,
         child_id=payload.child_id,
+        invoice_type=payload.invoice_type,
         billing_month=payload.billing_month.strip(),
+        admission_fee=payload.admission_fee,
+        books_uniform_fee=payload.books_uniform_fee,
+        activity_fee=payload.activity_fee,
         tuition_amount=payload.tuition_amount,
         meal_transport_amount=payload.meal_transport_amount,
         total_amount=total_amount,
         due_date=payload.due_date,
         status="PENDING",
+        notes=payload.notes.strip(),
     )
     db.add(invoice)
     db.commit()
@@ -94,6 +220,118 @@ def create_invoice(
         .where(FeeInvoice.id == invoice.id)
     )
     return _to_invoice_out(loaded)
+
+
+@router.post("/generate-plan", response_model=list[FeeInvoiceOut], status_code=status.HTTP_201_CREATED)
+def generate_joining_and_term_plan(
+    payload: FeePlanGenerateRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles("ADMIN")),
+) -> list[FeeInvoiceOut]:
+    """Generate Joining Day + 3-Term tuition schedule automatically for a student's standard."""
+    child = db.scalar(
+        select(Child).options(joinedload(Child.classroom)).where(Child.id == payload.child_id)
+    )
+    if not child:
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    program_level = child.classroom.program_level if child.classroom else "Playgroup"
+    tier = _get_tier_for_program(program_level)
+
+    annual_tuition = payload.custom_annual_tuition or tier["annual_tuition"]
+    term_1_full = (
+        (annual_tuition * Decimal("0.35")).quantize(Decimal("1."))
+        if payload.custom_annual_tuition
+        else tier["term_1_tuition"]
+    )
+
+    if payload.joining_tuition_mode == "HALF_TERM_1":
+        joining_tuition = (term_1_full / Decimal("2")).quantize(Decimal("0.01"))
+        remaining_tuition = annual_tuition - joining_tuition
+        term_2_tuition = (remaining_tuition / Decimal("2")).quantize(Decimal("0.01"))
+        term_3_tuition = remaining_tuition - term_2_tuition
+        joining_label = "Joining Day (Adm + Books/Uniform + Activity + 50% Term 1)"
+        joining_note = "Includes 50% of Term 1 tuition; remaining tuition split across Term 2 & Term 3."
+    else:
+        joining_tuition = term_1_full
+        remaining_tuition = annual_tuition - joining_tuition
+        term_2_tuition = (
+            (remaining_tuition / Decimal("2")).quantize(Decimal("0.01"))
+            if payload.custom_annual_tuition
+            else tier["term_2_tuition"]
+        )
+        term_3_tuition = remaining_tuition - term_2_tuition
+        joining_label = "Joining Day (Adm + Books/Uniform + Activity + Full Term 1)"
+        joining_note = "Includes full Term 1 tuition; Term 2 & Term 3 due every 3 months."
+
+    adm_fee = tier["admission_fee"] if payload.include_admission_fee else Decimal("0.00")
+    books_fee = tier["books_uniform_fee"]
+    act_fee = tier["activity_fee"]
+
+    base_seq = (db.scalar(select(func.max(FeeInvoice.id))) or 0) + 1201
+    year = payload.joining_date.year
+
+    items = [
+        FeeInvoice(
+            invoice_number=f"INV-{year}-{base_seq}",
+            child_id=child.id,
+            invoice_type="JOINING_DAY",
+            billing_month=joining_label,
+            admission_fee=adm_fee,
+            books_uniform_fee=books_fee,
+            activity_fee=act_fee,
+            tuition_amount=joining_tuition,
+            meal_transport_amount=Decimal("0.00"),
+            total_amount=adm_fee + books_fee + act_fee + joining_tuition,
+            due_date=payload.joining_date,
+            status="PENDING",
+            notes=f"{program_level}: {joining_note} Activities: Tours, Picnics, Drawing, Dance & Taekwondo.",
+        ),
+        FeeInvoice(
+            invoice_number=f"INV-{year}-{base_seq + 1}",
+            child_id=child.id,
+            invoice_type="TERM_2",
+            billing_month="Term 2 Tuition (Month 4–6)",
+            admission_fee=Decimal("0.00"),
+            books_uniform_fee=Decimal("0.00"),
+            activity_fee=Decimal("0.00"),
+            tuition_amount=term_2_tuition,
+            meal_transport_amount=Decimal("0.00"),
+            total_amount=term_2_tuition,
+            due_date=payload.joining_date + timedelta(days=90),
+            status="PENDING",
+            notes=f"{program_level}: 2nd Term tuition installment (every 3 months).",
+        ),
+        FeeInvoice(
+            invoice_number=f"INV-{year}-{base_seq + 2}",
+            child_id=child.id,
+            invoice_type="TERM_3",
+            billing_month="Term 3 Tuition (Month 7–9)",
+            admission_fee=Decimal("0.00"),
+            books_uniform_fee=Decimal("0.00"),
+            activity_fee=Decimal("0.00"),
+            tuition_amount=term_3_tuition,
+            meal_transport_amount=Decimal("0.00"),
+            total_amount=term_3_tuition,
+            due_date=payload.joining_date + timedelta(days=180),
+            status="PENDING",
+            notes=f"{program_level}: 3rd Term final tuition installment.",
+        ),
+    ]
+    db.add_all(items)
+    db.commit()
+
+    created_ids = [inv.id for inv in items]
+    loaded = db.scalars(
+        select(FeeInvoice)
+        .options(
+            joinedload(FeeInvoice.child).joinedload(Child.parent),
+            joinedload(FeeInvoice.child).joinedload(Child.classroom),
+        )
+        .where(FeeInvoice.id.in_(created_ids))
+        .order_by(FeeInvoice.id)
+    ).unique().all()
+    return [_to_invoice_out(inv) for inv in loaded]
 
 
 @router.patch("/{invoice_id}/payment", response_model=FeeInvoiceOut)

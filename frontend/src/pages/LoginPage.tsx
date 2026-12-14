@@ -49,11 +49,11 @@ const ROLE_TABS: {
 ];
 
 const PROGRAM_BADGE_STYLES: Record<string, string> = {
-  Playgroup: "bg-sky-400/30 border-sky-200/70 text-white",
-  Nursery: "bg-emerald-400/30 border-emerald-200/70 text-white",
-  LKG: "bg-violet-400/30 border-violet-200/70 text-white",
-  UKG: "bg-amber-400/30 border-amber-200/70 text-white",
-  "1st – 5th Std": "bg-teal-400/30 border-teal-200/70 text-white",
+  Playgroup: "bg-sky-500/15 border-sky-300/70 text-sky-900",
+  Nursery: "bg-emerald-500/15 border-emerald-300/70 text-emerald-900",
+  LKG: "bg-violet-500/15 border-violet-300/70 text-violet-900",
+  UKG: "bg-amber-500/15 border-amber-300/70 text-amber-900",
+  "1st – 5th Std": "bg-teal-500/15 border-teal-300/70 text-teal-900",
 };
 
 export const LoginPage: React.FC = () => {
@@ -184,8 +184,8 @@ export const LoginPage: React.FC = () => {
         <div className="pointer-events-none hidden md:block glass-bubble animate-float-slow h-12 w-12 rounded-2xl rotate-12 top-10 -right-5 absolute z-20" />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-[2.2rem] overflow-visible">
-          {/* Left Royal-Blue Frosted 3D Showcase */}
-          <div className="lg:col-span-6 glass-royal rounded-[2.2rem] lg:rounded-r-none p-7 md:p-10 text-white flex flex-col justify-between gap-6 z-10">
+          {/* Left Pastel Mint & Aqua Pearl 3D Showcase */}
+          <div className="lg:col-span-6 glass-mint-sidebar rounded-[2.2rem] lg:rounded-r-none p-7 md:p-10 text-slate-800 flex flex-col justify-between gap-6 z-10">
             <div className="flex flex-col items-center text-center space-y-4">
               {/* Exact School Logo Medallion (unchanged) */}
               <div className="logo-3d-medallion h-28 w-28 rounded-full p-1 overflow-hidden">
@@ -197,10 +197,10 @@ export const LoginPage: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
-                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight">
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight text-slate-900">
                   {SCHOOL_INFO.name}
                 </h1>
-                <p className="text-sm font-medium text-sky-100">
+                <p className="text-sm font-semibold text-teal-800">
                   {SCHOOL_INFO.tagline}
                 </p>
               </div>
@@ -209,20 +209,20 @@ export const LoginPage: React.FC = () => {
                 href={SCHOOL_INFO.justdialUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/18 border border-white/35 px-4 py-1 text-sm font-extrabold text-white shadow-sm hover:bg-white/25 transition"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/80 border border-white px-4 py-1 text-sm font-extrabold text-slate-900 shadow-xs hover:bg-white transition"
               >
                 <span>{SCHOOL_INFO.rating}</span>
-                <Star className="h-4 w-4 fill-amber-300 text-amber-300" />
-                <span className="text-xs font-semibold text-sky-100">Justdial</span>
-                <ExternalLink className="h-3 w-3 text-sky-200" />
+                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                <span className="text-xs font-semibold text-teal-800">Justdial</span>
+                <ExternalLink className="h-3 w-3 text-teal-700" />
               </a>
 
               <div className="flex flex-wrap justify-center gap-2 pt-1">
                 {SCHOOL_INFO.programs.map((prog) => (
                   <span
                     key={prog}
-                    className={`rounded-full border px-3.5 py-1 text-xs font-bold backdrop-blur-sm ${
-                      PROGRAM_BADGE_STYLES[prog] || "bg-white/20 border-white/40 text-white"
+                    className={`rounded-full border px-3.5 py-1 text-xs font-bold backdrop-blur-sm shadow-xs ${
+                      PROGRAM_BADGE_STYLES[prog] || "bg-white/75 border-white text-slate-800"
                     }`}
                   >
                     {prog}
@@ -232,8 +232,8 @@ export const LoginPage: React.FC = () => {
             </div>
 
             <div className="space-y-4 text-center">
-              <p className="flex items-center justify-center gap-1.5 text-xs text-sky-100">
-                <MapPin className="h-4 w-4 text-sky-200 shrink-0" />
+              <p className="flex items-center justify-center gap-1.5 text-xs text-slate-700 font-medium">
+                <MapPin className="h-4 w-4 text-teal-700 shrink-0" />
                 <span>{SCHOOL_INFO.address}</span>
               </p>
 
@@ -244,21 +244,21 @@ export const LoginPage: React.FC = () => {
                   setEnquiryError("");
                   setShowEnquiryModal(true);
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-white/18 border border-white/40 px-5 py-3 text-sm font-bold text-white shadow-lg hover:bg-white/28 transition"
+                className="glass-mint-active w-full inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold transition hover:brightness-105"
               >
-                <CalendarHeart className="h-4 w-4 text-sky-200" />
+                <CalendarHeart className="h-4 w-4 text-white" />
                 Book a Campus Visit
                 <ArrowRight className="h-4 w-4" />
               </button>
 
-              <div className="flex flex-wrap justify-center gap-2 text-[11px] text-sky-100">
+              <div className="flex flex-wrap justify-center gap-2 text-[11px] text-teal-900 font-semibold">
                 {SCHOOL_INFO.phones.map((ph) => (
                   <a
                     key={ph}
                     href={`tel:${ph}`}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2.5 py-1 hover:bg-white/22"
+                    className="inline-flex items-center gap-1 rounded-full bg-white/75 border border-white px-3 py-1 hover:bg-white shadow-xs"
                   >
-                    <Phone className="h-3 w-3" /> +91 {ph}
+                    <Phone className="h-3 w-3 text-teal-600" /> +91 {ph}
                   </a>
                 ))}
               </div>

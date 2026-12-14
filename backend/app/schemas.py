@@ -162,10 +162,37 @@ class DailyLogOut(DailyLogCreate):
 
 class FeeInvoiceCreate(BaseModel):
     child_id: int
-    billing_month: str = Field(min_length=3, max_length=40)
+    invoice_type: str = Field(default="CUSTOM", max_length=30)
+    billing_month: str = Field(min_length=3, max_length=60)
+    admission_fee: Decimal = Field(ge=0, default=Decimal("0.00"))
+    books_uniform_fee: Decimal = Field(ge=0, default=Decimal("0.00"))
+    activity_fee: Decimal = Field(ge=0, default=Decimal("0.00"))
     tuition_amount: Decimal = Field(ge=0)
     meal_transport_amount: Decimal = Field(ge=0, default=Decimal("0.00"))
     due_date: date
+    notes: str = ""
+
+
+class FeePlanGenerateRequest(BaseModel):
+    child_id: int
+    joining_date: date
+    joining_tuition_mode: Literal["HALF_TERM_1", "FULL_TERM_1"] = "HALF_TERM_1"
+    include_admission_fee: bool = True
+    custom_annual_tuition: Decimal | None = Field(default=None, ge=0)
+
+
+class FeeTierOut(BaseModel):
+    tier_name: str
+    standards: list[str]
+    annual_tuition: float
+    term_1_tuition: float
+    min_joining_tuition: float
+    term_2_tuition: float
+    term_3_tuition: float
+    admission_fee: float
+    books_uniform_fee: float
+    activity_fee: float
+    total_year_1: float
 
 
 class FeePaymentUpdate(BaseModel):
@@ -181,7 +208,12 @@ class FeeInvoiceOut(BaseModel):
     child_name: str = ""
     parent_name: str = ""
     classroom_name: str = ""
+    program_level: str = ""
+    invoice_type: str = "TERM_1"
     billing_month: str
+    admission_fee: float = 0.0
+    books_uniform_fee: float = 0.0
+    activity_fee: float = 0.0
     tuition_amount: float
     meal_transport_amount: float
     total_amount: float
@@ -189,6 +221,7 @@ class FeeInvoiceOut(BaseModel):
     status: InvoiceStatus
     paid_date: date | None = None
     payment_method: str = ""
+    notes: str = ""
     model_config = ConfigDict(from_attributes=True)
 
 

@@ -79,7 +79,12 @@ export interface FeeInvoice {
   child_name: string;
   parent_name: string;
   classroom_name: string;
+  program_level: string;
+  invoice_type: string;
   billing_month: string;
+  admission_fee: number;
+  books_uniform_fee: number;
+  activity_fee: number;
   tuition_amount: number;
   meal_transport_amount: number;
   total_amount: number;
@@ -87,6 +92,21 @@ export interface FeeInvoice {
   status: "PAID" | "PENDING" | "OVERDUE";
   paid_date: string | null;
   payment_method: string;
+  notes: string;
+}
+
+export interface FeeTier {
+  tier_name: string;
+  standards: string[];
+  annual_tuition: number;
+  term_1_tuition: number;
+  min_joining_tuition: number;
+  term_2_tuition: number;
+  term_3_tuition: number;
+  admission_fee: number;
+  books_uniform_fee: number;
+  activity_fee: number;
+  total_year_1: number;
 }
 
 export interface Announcement {

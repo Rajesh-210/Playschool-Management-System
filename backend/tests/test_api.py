@@ -57,7 +57,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0001_initial_schema"
+        assert version_row[0] == "0002_itemized_fee_structure"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -67,8 +67,8 @@ def test_admin_seeded_dashboard_and_students(client: TestClient):
     body = stats.json()
     assert body["total_students"] == 6
     assert body["total_classrooms"] == 9
-    assert body["collected_fees_inr"] == 21000.0
-    assert body["pending_fees_inr"] == 20500.0
+    assert body["collected_fees_inr"] == 71000.0
+    assert body["pending_fees_inr"] == 29500.0
 
     students = client.get("/api/v1/children", headers=headers)
     assert students.status_code == 200
@@ -295,3 +295,33 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
     )
     assert room_12.status_code == 201
     assert room_12.json()["program_level"] == "12th Std"
+
+    # Verify tiered fee structure & 1-click Joining + 3-Term Fee Plan generation
+    tiers_res = client.get("/api/v1/fees/structure", headers=admin_headers)
+    assert tiers_res.status_code == 200
+    tiers = tiers_res.json()
+    assert tiers[0]["annual_tuition"] == 40000.0
+    assert tiers[0]["term_1_tuition"] == 14000.0
+    assert tiers[0]["min_joining_tuition"] == 7000.0
+    assert tiers[1]["annual_tuition"] == 46000.0  # 1st & 2nd Std higher fee
+
+    plan_res = client.post(
+        "/api/v1/fees/generate-plan",
+        headers=admin_headers,
+        json={
+            "child_id": 6,
+            "joining_date": "2026-12-14",
+            "joining_tuition_mode": "HALF_TERM_1",
+            "include_admission_fee": True,
+        },
+    )
+    assert plan_res.status_code == 201
+    plan = plan_res.json()
+    assert len(plan) == 3
+    assert plan[0]["admission_fee"] == 5000.0
+    assert plan[0]["books_uniform_fee"] == 10000.0
+    assert plan[0]["activity_fee"] == 3000.0
+    assert plan[0]["tuition_amount"] == 7000.0
+    assert plan[0]["total_amount"] == 25000.0
+    assert plan[1]["tuition_amount"] == 16500.0
+    assert plan[2]["tuition_amount"] == 16500.0

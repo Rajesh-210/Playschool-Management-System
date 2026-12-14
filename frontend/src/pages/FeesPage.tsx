@@ -1,35 +1,64 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, IndianRupee, Plus, Printer, X } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  IndianRupee,
+  Layers,
+  Plus,
+  Printer,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { apiRequest, formatINR } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
 import { SCHOOL_INFO } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
-import type { Child, FeeInvoice } from "../types";
+import type { Child, FeeInvoice, FeeTier } from "../types";
 
 export const FeesPage: React.FC = () => {
   const { user } = useAuth();
   const [invoices, setInvoices] = useState<FeeInvoice[]>([]);
   const [children, setChildren] = useState<Child[]>([]);
-  const [showForm, setShowForm] = useState(false);
+  const [feeTiers, setFeeTiers] = useState<FeeTier[]>([]);
+  const [showStructure, setShowStructure] = useState(true);
+  const [showPlanModal, setShowPlanModal] = useState(false);
+  const [showCustomForm, setShowCustomForm] = useState(false);
   const [receiptInvoice, setReceiptInvoice] = useState<FeeInvoice | null>(null);
+  const [error, setError] = useState("");
 
-  const [form, setForm] = useState({
+  const [planForm, setPlanForm] = useState({
     child_id: 0,
-    billing_month: "Jan 2027",
-    tuition_amount: "5500",
-    meal_transport_amount: "1500",
-    due_date: "2027-01-10",
+    joining_date: "2026-12-14",
+    joining_tuition_mode: "HALF_TERM_1" as "HALF_TERM_1" | "FULL_TERM_1",
+    include_admission_fee: true,
+    custom_annual_tuition: "",
+  });
+
+  const [customForm, setCustomForm] = useState({
+    child_id: 0,
+    billing_month: "Term 1 Tuition",
+    admission_fee: "0",
+    books_uniform_fee: "0",
+    activity_fee: "0",
+    tuition_amount: "14000",
+    meal_transport_amount: "0",
+    due_date: "2026-12-20",
+    notes: "",
   });
 
   const loadData = async () => {
-    const [invList, kids] = await Promise.all([
+    const [invList, kids, tiers] = await Promise.all([
       apiRequest<FeeInvoice[]>("/fees"),
       apiRequest<Child[]>("/children"),
+      apiRequest<FeeTier[]>("/fees/structure"),
     ]);
     setInvoices(invList);
     setChildren(kids);
-    if (kids.length > 0 && form.child_id === 0) {
-      setForm((prev) => ({ ...prev, child_id: kids[0].id }));
+    setFeeTiers(tiers);
+    if (kids.length > 0) {
+      setPlanForm((prev) => (prev.child_id === 0 ? { ...prev, child_id: kids[0].id } : prev));
+      setCustomForm((prev) => (prev.child_id === 0 ? { ...prev, child_id: kids[0].id } : prev));
     }
   };
 
@@ -37,20 +66,53 @@ export const FeesPage: React.FC = () => {
     loadData();
   }, []);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleGeneratePlan = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiRequest<FeeInvoice>("/fees", {
-      method: "POST",
-      body: JSON.stringify({
-        child_id: form.child_id,
-        billing_month: form.billing_month,
-        tuition_amount: Number(form.tuition_amount),
-        meal_transport_amount: Number(form.meal_transport_amount),
-        due_date: form.due_date,
-      }),
-    });
-    setShowForm(false);
-    await loadData();
+    setError("");
+    try {
+      await apiRequest<FeeInvoice[]>("/fees/generate-plan", {
+        method: "POST",
+        body: JSON.stringify({
+          child_id: planForm.child_id,
+          joining_date: planForm.joining_date,
+          joining_tuition_mode: planForm.joining_tuition_mode,
+          include_admission_fee: planForm.include_admission_fee,
+          custom_annual_tuition: planForm.custom_annual_tuition
+            ? Number(planForm.custom_annual_tuition)
+            : null,
+        }),
+      });
+      setShowPlanModal(false);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to generate fee plan");
+    }
+  };
+
+  const handleCreateCustom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    try {
+      await apiRequest<FeeInvoice>("/fees", {
+        method: "POST",
+        body: JSON.stringify({
+          child_id: customForm.child_id,
+          invoice_type: "CUSTOM",
+          billing_month: customForm.billing_month,
+          admission_fee: Number(customForm.admission_fee || 0),
+          books_uniform_fee: Number(customForm.books_uniform_fee || 0),
+          activity_fee: Number(customForm.activity_fee || 0),
+          tuition_amount: Number(customForm.tuition_amount || 0),
+          meal_transport_amount: Number(customForm.meal_transport_amount || 0),
+          due_date: customForm.due_date,
+          notes: customForm.notes,
+        }),
+      });
+      setShowCustomForm(false);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create invoice");
+    }
   };
 
   const markPaid = async (invoiceId: number, method: string) => {
@@ -68,25 +130,112 @@ export const FeesPage: React.FC = () => {
     .filter((i) => i.status !== "PAID")
     .reduce((acc, i) => acc + i.total_amount, 0);
 
+  const selectedPlanChild = children.find((c) => c.id === planForm.child_id);
+  const matchedTier =
+    feeTiers.find(
+      (t) => selectedPlanChild && t.standards.includes(selectedPlanChild.program_level)
+    ) || feeTiers[0];
+
   return (
     <div className="space-y-6">
       <div className="no-print glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900">Fees & Billing (INR ₹)</h2>
+          <h2 className="text-2xl font-extrabold text-slate-900">Fee Ledger & 3-Term Billing (INR ₹)</h2>
           <p className="text-sm text-slate-600">
-            Monthly tuition, meals, transport invoices, UPI tracking, and official school receipts.
+            Joining-day package (Admission, Books & Uniform, Activity) + 3-term tuition schedule.
           </p>
         </div>
-        {user?.role === "ADMIN" && (
+        <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => setShowForm((s) => !s)}
-            className="glass-btn-primary inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-sm font-bold"
+            onClick={() => setShowStructure((s) => !s)}
+            className="glass-subcard inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-white/85"
           >
-            <Plus className="h-4 w-4" />
-            {showForm ? "Close" : "Generate Invoice"}
+            <Layers className="h-4 w-4 text-teal-600" />
+            Fee Structure
+            {showStructure ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </button>
-        )}
+          {user?.role === "ADMIN" && (
+            <>
+              <button
+                onClick={() => {
+                  setError("");
+                  setShowPlanModal(true);
+                }}
+                className="glass-mint-active inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold"
+              >
+                <Sparkles className="h-4 w-4" />
+                Generate Joining + 3-Term Plan
+              </button>
+              <button
+                onClick={() => setShowCustomForm((s) => !s)}
+                className="glass-btn-primary inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-bold"
+              >
+                <Plus className="h-4 w-4" />
+                {showCustomForm ? "Close" : "Custom Invoice"}
+              </button>
+            </>
+          )}
+        </div>
       </div>
+
+      {error && (
+        <div className="no-print rounded-2xl bg-rose-500/15 border border-rose-300/70 px-4 py-2.5 text-sm font-semibold text-rose-800">
+          {error}
+        </div>
+      )}
+
+      {/* Tiered Official Fee Structure Reference */}
+      {showStructure && feeTiers.length > 0 && (
+        <div className="no-print glass-panel rounded-3xl p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-extrabold text-slate-900 text-sm">
+                Edu Vedha Official Fee Structure (Every 3 Months · 3 Terms)
+              </h3>
+              <p className="text-xs text-slate-600">
+                Joining Day collects Admission + Books & Uniform + Activity (Tours, Picnics, Drawing,
+                Dance & Taekwondo) + at least 50% of Term 1 Tuition.
+              </p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-white/60 text-[11px] uppercase text-slate-500 border-b border-white">
+                <tr>
+                  <th className="px-3 py-2.5">Standard Tier</th>
+                  <th className="px-3 py-2.5">Annual Tuition</th>
+                  <th className="px-3 py-2.5">Term 1 (Min 50% Joining)</th>
+                  <th className="px-3 py-2.5">Term 2 / Term 3</th>
+                  <th className="px-3 py-2.5">Admission</th>
+                  <th className="px-3 py-2.5">Books + Uniform</th>
+                  <th className="px-3 py-2.5">Activity Fee</th>
+                  <th className="px-3 py-2.5">Year 1 Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/60">
+                {feeTiers.map((t) => (
+                  <tr key={t.tier_name} className="hover:bg-white/40">
+                    <td className="px-3 py-2.5 font-bold text-slate-900">{t.tier_name}</td>
+                    <td className="px-3 py-2.5 font-semibold">{formatINR(t.annual_tuition)}</td>
+                    <td className="px-3 py-2.5 text-teal-800 font-semibold">
+                      {formatINR(t.term_1_tuition)} (min {formatINR(t.min_joining_tuition)})
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {formatINR(t.term_2_tuition)} / {formatINR(t.term_3_tuition)}
+                    </td>
+                    <td className="px-3 py-2.5">{formatINR(t.admission_fee)}</td>
+                    <td className="px-3 py-2.5">{formatINR(t.books_uniform_fee)}</td>
+                    <td className="px-3 py-2.5">{formatINR(t.activity_fee)}</td>
+                    <td className="px-3 py-2.5 font-extrabold text-blue-900">
+                      {formatINR(t.total_year_1)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="no-print grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="glass-card rounded-3xl p-5 flex items-center justify-between">
@@ -113,48 +262,73 @@ export const FeesPage: React.FC = () => {
         </div>
       </div>
 
-      {showForm && user?.role === "ADMIN" && (
+      {showCustomForm && user?.role === "ADMIN" && (
         <form
-          onSubmit={handleCreate}
-          className="no-print glass-panel rounded-3xl p-5 grid grid-cols-1 md:grid-cols-5 gap-3"
+          onSubmit={handleCreateCustom}
+          className="no-print glass-panel rounded-3xl p-5 space-y-3"
         >
-          <select
-            value={form.child_id}
-            onChange={(e) => setForm({ ...form, child_id: Number(e.target.value) })}
-            className="glass-input rounded-2xl px-3.5 py-2 text-sm"
-          >
-            {children.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.first_name} {c.last_name}
-              </option>
-            ))}
-          </select>
-          <input
-            required
-            placeholder="Month (e.g. Jan 2027)"
-            value={form.billing_month}
-            onChange={(e) => setForm({ ...form, billing_month: e.target.value })}
-            className="glass-input rounded-2xl px-3.5 py-2 text-sm"
-          />
-          <input
-            type="number"
-            required
-            placeholder="Tuition (INR)"
-            value={form.tuition_amount}
-            onChange={(e) => setForm({ ...form, tuition_amount: e.target.value })}
-            className="glass-input rounded-2xl px-3.5 py-2 text-sm"
-          />
-          <input
-            type="number"
-            required
-            placeholder="Meals & Transport (INR)"
-            value={form.meal_transport_amount}
-            onChange={(e) => setForm({ ...form, meal_transport_amount: e.target.value })}
-            className="glass-input rounded-2xl px-3.5 py-2 text-sm"
-          />
-          <button type="submit" className="glass-btn-primary rounded-2xl px-4 py-2 text-sm font-bold">
-            Create Invoice
-          </button>
+          <h3 className="font-extrabold text-slate-900 text-sm">Create Custom Itemized Invoice</h3>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <select
+              value={customForm.child_id}
+              onChange={(e) => setCustomForm({ ...customForm, child_id: Number(e.target.value) })}
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+            >
+              {children.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.first_name} {c.last_name} ({c.program_level})
+                </option>
+              ))}
+            </select>
+            <input
+              required
+              placeholder="Term / Description"
+              value={customForm.billing_month}
+              onChange={(e) => setCustomForm({ ...customForm, billing_month: e.target.value })}
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+            />
+            <input
+              type="date"
+              required
+              value={customForm.due_date}
+              onChange={(e) => setCustomForm({ ...customForm, due_date: e.target.value })}
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+            />
+            <input
+              type="number"
+              required
+              placeholder="Tuition (INR)"
+              value={customForm.tuition_amount}
+              onChange={(e) => setCustomForm({ ...customForm, tuition_amount: e.target.value })}
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+            />
+            <input
+              type="number"
+              placeholder="Admission Fee (INR)"
+              value={customForm.admission_fee}
+              onChange={(e) => setCustomForm({ ...customForm, admission_fee: e.target.value })}
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+            />
+            <input
+              type="number"
+              placeholder="Books & Uniform (INR)"
+              value={customForm.books_uniform_fee}
+              onChange={(e) =>
+                setCustomForm({ ...customForm, books_uniform_fee: e.target.value })
+              }
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+            />
+            <input
+              type="number"
+              placeholder="Activity Fee (INR)"
+              value={customForm.activity_fee}
+              onChange={(e) => setCustomForm({ ...customForm, activity_fee: e.target.value })}
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+            />
+            <button type="submit" className="glass-btn-primary rounded-2xl px-4 py-2 text-sm font-bold">
+              Create Invoice
+            </button>
+          </div>
         </form>
       )}
 
@@ -165,65 +339,199 @@ export const FeesPage: React.FC = () => {
               <tr>
                 <th className="px-5 py-3.5">Invoice #</th>
                 <th className="px-5 py-3.5">Student</th>
-                <th className="px-5 py-3.5">Month</th>
+                <th className="px-5 py-3.5">Term / Package</th>
+                <th className="px-5 py-3.5">Joining Charges</th>
                 <th className="px-5 py-3.5">Tuition</th>
-                <th className="px-5 py-3.5">Meals/Transport</th>
                 <th className="px-5 py-3.5">Total</th>
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/60">
-              {invoices.map((inv) => (
-                <tr key={inv.id} className="hover:bg-white/45 transition-colors">
-                  <td className="px-5 py-3.5 font-mono text-xs font-bold text-slate-700">
-                    {inv.invoice_number}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <p className="font-bold text-slate-900">{inv.child_name}</p>
-                    <p className="text-xs text-slate-500">{inv.classroom_name}</p>
-                  </td>
-                  <td className="px-5 py-3.5 text-slate-700">
-                    <p className="font-medium">{inv.billing_month}</p>
-                    <p className="text-xs text-slate-500">Due {inv.due_date}</p>
-                  </td>
-                  <td className="px-5 py-3.5 text-slate-700">{formatINR(inv.tuition_amount)}</td>
-                  <td className="px-5 py-3.5 text-slate-700">
-                    {formatINR(inv.meal_transport_amount)}
-                  </td>
-                  <td className="px-5 py-3.5 font-extrabold text-slate-900">
-                    {formatINR(inv.total_amount)}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <StatusBadge value={inv.status} />
-                    {inv.payment_method && (
-                      <p className="text-[11px] text-slate-500 mt-0.5">via {inv.payment_method}</p>
-                    )}
-                  </td>
-                  <td className="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">
-                    {user?.role === "ADMIN" && inv.status !== "PAID" && (
+              {invoices.map((inv) => {
+                const joiningExtras =
+                  inv.admission_fee + inv.books_uniform_fee + inv.activity_fee + inv.meal_transport_amount;
+                return (
+                  <tr key={inv.id} className="hover:bg-white/45 transition-colors">
+                    <td className="px-5 py-3.5 font-mono text-xs font-bold text-slate-700">
+                      {inv.invoice_number}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <p className="font-bold text-slate-900">{inv.child_name}</p>
+                      <p className="text-xs text-slate-500">
+                        {inv.program_level} · {inv.classroom_name}
+                      </p>
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-700">
+                      <p className="font-medium text-xs">{inv.billing_month}</p>
+                      <p className="text-[11px] text-slate-500">Due {inv.due_date}</p>
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-700 text-xs">
+                      {joiningExtras > 0 ? formatINR(joiningExtras) : "—"}
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-700">{formatINR(inv.tuition_amount)}</td>
+                    <td className="px-5 py-3.5 font-extrabold text-slate-900">
+                      {formatINR(inv.total_amount)}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <StatusBadge value={inv.status} />
+                      {inv.payment_method && (
+                        <p className="text-[11px] text-slate-500 mt-0.5">via {inv.payment_method}</p>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">
+                      {user?.role === "ADMIN" && inv.status !== "PAID" && (
+                        <button
+                          onClick={() => markPaid(inv.id, "UPI")}
+                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-xs"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Mark Paid (UPI)
+                        </button>
+                      )}
                       <button
-                        onClick={() => markPaid(inv.id, "UPI")}
-                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 shadow-xs"
+                        onClick={() => setReceiptInvoice(inv)}
+                        className="inline-flex items-center gap-1 rounded-xl bg-white/80 border border-white px-3 py-1.5 text-xs font-bold text-blue-900 hover:bg-white shadow-xs"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Mark Paid (UPI)
+                        <Printer className="h-3.5 w-3.5 text-sky-600" />
+                        Receipt
                       </button>
-                    )}
-                    <button
-                      onClick={() => setReceiptInvoice(inv)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-white/80 border border-white px-3 py-1.5 text-xs font-bold text-blue-900 hover:bg-white shadow-xs"
-                    >
-                      <Printer className="h-3.5 w-3.5 text-sky-600" />
-                      Receipt
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* 1-Click Joining + 3-Term Fee Plan Modal */}
+      {showPlanModal && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handleGeneratePlan}
+            className="glass-panel bg-white/95 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-extrabold text-slate-900">Generate Joining + 3-Term Plan</h3>
+                <p className="text-xs text-slate-500">
+                  Auto-creates Joining Day + Term 2 (+3m) + Term 3 (+6m) invoices
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPlanModal(false)}
+                className="rounded-full p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Student</label>
+                <select
+                  value={planForm.child_id}
+                  onChange={(e) => setPlanForm({ ...planForm, child_id: Number(e.target.value) })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                >
+                  {children.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.first_name} {c.last_name} ({c.program_level})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {matchedTier && (
+                <div className="rounded-2xl bg-teal-500/10 border border-teal-200 p-3 text-xs text-teal-950 space-y-1">
+                  <p className="font-bold">{matchedTier.tier_name}</p>
+                  <p>
+                    Annual Tuition: {formatINR(matchedTier.annual_tuition)} · Admission:{" "}
+                    {formatINR(matchedTier.admission_fee)} · Books/Uniform:{" "}
+                    {formatINR(matchedTier.books_uniform_fee)} · Activity:{" "}
+                    {formatINR(matchedTier.activity_fee)}
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">Joining Date</label>
+                <input
+                  type="date"
+                  required
+                  value={planForm.joining_date}
+                  onChange={(e) => setPlanForm({ ...planForm, joining_date: e.target.value })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">
+                  Term 1 Payment on Joining Day
+                </label>
+                <select
+                  value={planForm.joining_tuition_mode}
+                  onChange={(e) =>
+                    setPlanForm({
+                      ...planForm,
+                      joining_tuition_mode: e.target.value as "HALF_TERM_1" | "FULL_TERM_1",
+                    })
+                  }
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                >
+                  <option value="HALF_TERM_1">
+                    Pay 50% of Term 1 on Joining Day (Remaining split in Term 2 & 3)
+                  </option>
+                  <option value="FULL_TERM_1">
+                    Pay Full Term 1 on Joining Day (Term 2 & 3 every 3 months)
+                  </option>
+                </select>
+              </div>
+
+              <label className="flex items-center gap-2 font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={planForm.include_admission_fee}
+                  onChange={(e) =>
+                    setPlanForm({ ...planForm, include_admission_fee: e.target.checked })
+                  }
+                />
+                Include one-time Admission Fee (₹5,000)
+              </label>
+
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">
+                  Custom Annual Tuition (optional override)
+                </label>
+                <input
+                  type="number"
+                  placeholder="Leave blank for standard rate"
+                  value={planForm.custom_annual_tuition}
+                  onChange={(e) =>
+                    setPlanForm({ ...planForm, custom_annual_tuition: e.target.value })
+                  }
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowPlanModal(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="glass-mint-active rounded-xl px-4 py-2 text-xs font-bold">
+                Generate 3 Invoices
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Printable Official School Fee Receipt Modal */}
       {receiptInvoice && (
@@ -277,13 +585,13 @@ export const FeesPage: React.FC = () => {
             <div className="rounded-2xl bg-slate-50 p-4 text-xs space-y-1.5 border border-slate-100">
               <p>
                 <strong>Student:</strong> {receiptInvoice.child_name} (
-                {receiptInvoice.classroom_name})
+                {receiptInvoice.program_level} · {receiptInvoice.classroom_name})
               </p>
               <p>
                 <strong>Parent / Guardian:</strong> {receiptInvoice.parent_name}
               </p>
               <p>
-                <strong>Billing Period:</strong> {receiptInvoice.billing_month} (Due:{" "}
+                <strong>Fee Plan / Term:</strong> {receiptInvoice.billing_month} (Due:{" "}
                 {receiptInvoice.due_date})
               </p>
               {receiptInvoice.paid_date && (
@@ -291,6 +599,9 @@ export const FeesPage: React.FC = () => {
                   <strong>Paid On:</strong> {receiptInvoice.paid_date} via{" "}
                   {receiptInvoice.payment_method}
                 </p>
+              )}
+              {receiptInvoice.notes && (
+                <p className="text-slate-500 italic">{receiptInvoice.notes}</p>
               )}
             </div>
 
@@ -300,16 +611,38 @@ export const FeesPage: React.FC = () => {
                 <span>Amount</span>
               </div>
               <div className="p-4 space-y-2">
+                {receiptInvoice.admission_fee > 0 && (
+                  <div className="flex justify-between text-slate-700">
+                    <span>Admission Fee (One-time)</span>
+                    <span className="font-medium">{formatINR(receiptInvoice.admission_fee)}</span>
+                  </div>
+                )}
+                {receiptInvoice.books_uniform_fee > 0 && (
+                  <div className="flex justify-between text-slate-700">
+                    <span>Books & Uniform Package</span>
+                    <span className="font-medium">
+                      {formatINR(receiptInvoice.books_uniform_fee)}
+                    </span>
+                  </div>
+                )}
+                {receiptInvoice.activity_fee > 0 && (
+                  <div className="flex justify-between text-slate-700">
+                    <span>Activity Fee (Tours, Picnics, Drawing, Dance & Taekwondo)</span>
+                    <span className="font-medium">{formatINR(receiptInvoice.activity_fee)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-slate-700">
                   <span>Tuition Fee</span>
                   <span className="font-medium">{formatINR(receiptInvoice.tuition_amount)}</span>
                 </div>
-                <div className="flex justify-between text-slate-700">
-                  <span>Meals & Transport</span>
-                  <span className="font-medium">
-                    {formatINR(receiptInvoice.meal_transport_amount)}
-                  </span>
-                </div>
+                {receiptInvoice.meal_transport_amount > 0 && (
+                  <div className="flex justify-between text-slate-700">
+                    <span>Meals & Transport</span>
+                    <span className="font-medium">
+                      {formatINR(receiptInvoice.meal_transport_amount)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between font-extrabold text-slate-900 text-base border-t border-slate-200 pt-2.5">
                   <span>Total Amount</span>
                   <span>{formatINR(receiptInvoice.total_amount)}</span>
