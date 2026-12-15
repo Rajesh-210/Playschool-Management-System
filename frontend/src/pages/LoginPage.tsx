@@ -159,7 +159,9 @@ export const LoginPage: React.FC = () => {
             alt={SCHOOL_INFO.shortName}
             className="h-7 w-7 rounded-full object-cover"
           />
-          <span className="text-xs font-extrabold text-slate-900">{SCHOOL_INFO.shortName}</span>
+          <span className="school-brand-font text-lg text-blue-950 leading-none">
+            {SCHOOL_INFO.shortName}
+          </span>
         </div>
         <div className="flex items-center gap-2 text-xs">
           <button
@@ -212,7 +214,7 @@ export const LoginPage: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
-                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight text-white drop-shadow-sm">
+                <h1 className="school-brand-font text-3xl md:text-4xl leading-tight text-white drop-shadow-sm">
                   {SCHOOL_INFO.name}
                 </h1>
                 <p className="text-sm font-semibold text-cyan-200">
@@ -394,7 +396,9 @@ export const LoginPage: React.FC = () => {
       </div>
 
       <footer className="relative z-10 max-w-[1440px] w-full mx-auto text-center text-[11px] text-slate-700 font-semibold py-1">
-        © {new Date().getFullYear()} {SCHOOL_INFO.name} · {SCHOOL_INFO.shortAddress}
+        © {new Date().getFullYear()}{" "}
+        <span className="school-brand-font text-base text-blue-950">{SCHOOL_INFO.name}</span> ·{" "}
+        {SCHOOL_INFO.shortAddress}
       </footer>
 
       {/* Public Admission Enquiry Modal */}

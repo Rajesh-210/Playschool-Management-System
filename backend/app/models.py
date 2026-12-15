@@ -213,13 +213,14 @@ class AdmissionEnquiry(Base):
 
 
 class ParentFeedback(Base):
-    """Parent feedback or concern about a student with staff response tracking."""
+    """Parent feedback or concern about a student with assigned teacher & resolution tracking."""
 
     __tablename__ = "parent_feedback"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     child_id: Mapped[int | None] = mapped_column(ForeignKey("children.id"), nullable=True, index=True)
     parent_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    teacher_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     category: Mapped[str] = mapped_column(String(40), nullable=False, default="Academics")
     subject: Mapped[str] = mapped_column(String(160), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)

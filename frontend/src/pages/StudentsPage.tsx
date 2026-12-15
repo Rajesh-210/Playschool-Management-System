@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Archive,
+  Pencil,
   Phone,
   Plus,
   RotateCcw,
@@ -17,7 +18,7 @@ import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type { Child, Classroom, User } from "../types";
-import { validateAlphaPickup, validateTenDigitPhone } from "../utils/validation";
+import { validateAlphaName, validateAlphaPickup, validateTenDigitPhone } from "../utils/validation";
 
 interface StudentsPageProps {
   onNavigate?: (tab: NavTab) => void;
@@ -40,6 +41,19 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
   const [roomFilter, setRoomFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ACTIVE");
   const [confirmDelete, setConfirmDelete] = useState<Child | null>(null);
+  const [editingStudent, setEditingStudent] = useState<Child | null>(null);
+  const [editForm, setEditForm] = useState({
+    first_name: "",
+    last_name: "",
+    blood_group: "O+",
+    allergies: "None",
+    medical_notes: "",
+    emergency_contact_name: "",
+    emergency_contact_phone: "",
+    authorized_pickup_persons: "",
+    classroom_id: 0,
+  });
+  const [editError, setEditError] = useState("");
   const [registeredStudent, setRegisteredStudent] = useState<{ id: number; name: string } | null>(null);
   const [proceedToFeeChecked, setProceedToFeeChecked] = useState(false);
   const [error, setError] = useState("");
@@ -85,6 +99,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
   const handleAdmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    const contactNameErr = validateAlphaName(form.emergency_contact_name, "Emergency Contact Name");
+    if (contactNameErr) {
+      setError(contactNameErr);
+      return;
+    }
     const phoneErr = validateTenDigitPhone(form.emergency_contact_phone);
     if (phoneErr) {
       setError(phoneErr);
@@ -100,6 +119,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
         method: "POST",
         body: JSON.stringify({
           ...form,
+          emergency_contact_name: form.emergency_contact_name.trim(),
           emergency_contact_phone: form.emergency_contact_phone.trim(),
           authorized_pickup_persons: form.authorized_pickup_persons.trim(),
         }),
@@ -123,6 +143,58 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to admit student");
+    }
+  };
+
+  const openEditStudent = (child: Child) => {
+    setEditError("");
+    setEditingStudent(child);
+    setEditForm({
+      first_name: child.first_name,
+      last_name: child.last_name,
+      blood_group: child.blood_group,
+      allergies: child.allergies,
+      medical_notes: child.medical_notes,
+      emergency_contact_name: child.emergency_contact_name,
+      emergency_contact_phone: child.emergency_contact_phone,
+      authorized_pickup_persons: child.authorized_pickup_persons,
+      classroom_id: child.classroom_id,
+    });
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStudent) return;
+    setEditError("");
+    const contactNameErr = validateAlphaName(editForm.emergency_contact_name, "Emergency Contact Name");
+    if (contactNameErr) {
+      setEditError(contactNameErr);
+      return;
+    }
+    const phoneErr = validateTenDigitPhone(editForm.emergency_contact_phone);
+    if (phoneErr) {
+      setEditError(phoneErr);
+      return;
+    }
+    const pickupErr = validateAlphaPickup(editForm.authorized_pickup_persons);
+    if (pickupErr) {
+      setEditError(pickupErr);
+      return;
+    }
+    try {
+      await apiRequest<Child>(`/children/${editingStudent.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          ...editForm,
+          emergency_contact_name: editForm.emergency_contact_name.trim(),
+          emergency_contact_phone: editForm.emergency_contact_phone.trim(),
+          authorized_pickup_persons: editForm.authorized_pickup_persons.trim(),
+        }),
+      });
+      setEditingStudent(null);
+      await loadData();
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Failed to update student");
     }
   };
 
@@ -331,9 +403,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
             </select>
             <input
               required
-              placeholder="Emergency Contact Name"
+              placeholder="Emergency Contact Name (Alphabets only)"
               value={form.emergency_contact_name}
-              onChange={(e) => setForm({ ...form, emergency_contact_name: e.target.value })}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  emergency_contact_name: e.target.value.replace(/[^A-Za-z .]/g, ""),
+                })
+              }
               className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             />
             <div>
@@ -461,7 +538,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
               </div>
 
               {user?.role === "ADMIN" && (
-                <div className="flex items-center justify-end gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  <button
+                    onClick={() => openEditStudent(child)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 border border-blue-200 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100 shadow-xs"
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit
+                  </button>
                   <button
                     onClick={() => handleToggleStatus(child)}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-white/80 border border-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-white shadow-xs"
@@ -494,6 +577,145 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
           </div>
         )}
       </div>
+
+      {/* Edit Student Safety & Contact Modal */}
+      {editingStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handleEditSubmit}
+            className="glass-panel bg-white/95 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-extrabold text-slate-900 text-lg">
+                  Edit Student: {editingStudent.first_name} {editingStudent.last_name}
+                </h3>
+                <p className="text-xs text-slate-500">Update safety contacts, pickup &amp; allergies</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                className="rounded-full p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {editError && (
+              <div className="rounded-2xl bg-rose-500/15 border border-rose-300 px-3.5 py-2 text-xs font-bold text-rose-800">
+                {editError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">First Name</label>
+                <input
+                  required
+                  value={editForm.first_name}
+                  onChange={(e) => setEditForm({ ...editForm, first_name: e.target.value })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Last Name</label>
+                <input
+                  required
+                  value={editForm.last_name}
+                  onChange={(e) => setEditForm({ ...editForm, last_name: e.target.value })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Classroom</label>
+                <select
+                  value={editForm.classroom_id}
+                  onChange={(e) => setEditForm({ ...editForm, classroom_id: Number(e.target.value) })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                >
+                  {classrooms.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.program_level})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Allergies</label>
+                <input
+                  value={editForm.allergies}
+                  onChange={(e) => setEditForm({ ...editForm, allergies: e.target.value })}
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  Emergency Contact Name (Alphabets only)
+                </label>
+                <input
+                  required
+                  value={editForm.emergency_contact_name}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      emergency_contact_name: e.target.value.replace(/[^A-Za-z .]/g, ""),
+                    })
+                  }
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  Emergency Phone (10 digits)
+                </label>
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={editForm.emergency_contact_phone}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      emergency_contact_phone: e.target.value.replace(/\D/g, "").slice(0, 10),
+                    })
+                  }
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  Authorized Pickup (Alphabets only: Mother, Father, Brother, Sister)
+                </label>
+                <input
+                  required
+                  value={editForm.authorized_pickup_persons}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      authorized_pickup_persons: e.target.value.replace(/[^A-Za-z ]/g, ""),
+                    })
+                  }
+                  className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="glass-btn-primary rounded-xl px-4 py-2 text-xs font-bold">
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       {confirmDelete && (

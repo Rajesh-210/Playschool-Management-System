@@ -190,20 +190,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
   const loadDashboard = async () => {
     try {
-      const isStaff = user?.role === "ADMIN" || user?.role === "TEACHER";
+      const isAdmin = user?.role === "ADMIN";
+      const isTeacher = user?.role === "TEACHER";
       const [s, c, r, f, l, a, lv, att, rem, fb, hol, enq] = await Promise.all([
         apiRequest<DashboardStats>("/dashboard/stats"),
         apiRequest<Child[]>("/children"),
         apiRequest<Classroom[]>("/classrooms"),
-        apiRequest<FeeInvoice[]>("/fees"),
+        isTeacher ? Promise.resolve([]) : apiRequest<FeeInvoice[]>("/fees"),
         apiRequest<DailyLog[]>("/daily-logs"),
         apiRequest<Announcement[]>("/announcements"),
         apiRequest<LeaveRequest[]>("/leaves"),
         apiRequest<AttendanceRecord[]>("/attendance"),
-        apiRequest<FeeReminder[]>("/fees/reminders?days_before=3"),
+        isTeacher ? Promise.resolve([]) : apiRequest<FeeReminder[]>("/fees/reminders?days_before=3"),
         apiRequest<ParentFeedback[]>("/feedback"),
         apiRequest<Holiday[]>("/holidays"),
-        isStaff ? apiRequest<AdmissionEnquiry[]>("/enquiries") : Promise.resolve([]),
+        isAdmin ? apiRequest<AdmissionEnquiry[]>("/enquiries") : Promise.resolve([]),
       ]);
       setStats(s);
       setStudents(c);
@@ -317,34 +318,45 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     ? attendance.filter((a) => a.attendance_date === latestAttendanceDate)
     : [];
 
+  const isAdmin = user?.role === "ADMIN";
+  const isTeacher = user?.role === "TEACHER";
+  const isParent = user?.role === "PARENT";
   const maxStandardFee = Math.max(1, ...feeByStandard.map((d) => d.total));
+  const openFeedbackCount = feedbackItems.filter((f) => f.status !== "RESOLVED").length;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
 
   return (
     <div className="space-y-5">
-      {/* 1. AURORA EXECUTIVE HERO + QUICK ACTIONS + 4 SPARKLINE KPI CARDS */}
+      {/* 1. AURORA EXECUTIVE HERO + QUICK ACTIONS + ROLE-SCOPED KPI CARDS */}
       <section className="aurora-hero rounded-[2rem] p-5 sm:p-7 text-white space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-sky-300 flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5" />
-              {SCHOOL_INFO.name} · Executive Campus Hub
+            <p className="text-xs sm:text-sm font-bold text-sky-300 flex items-center gap-2">
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span className="school-brand-font text-xl sm:text-2xl text-white leading-none">
+                {SCHOOL_INFO.name}
+              </span>
+              <span className="text-[11px] uppercase tracking-widest text-sky-200">
+                · {isTeacher ? "Teacher Hub" : isParent ? "Parent Hub" : "Executive Campus Hub"}
+              </span>
             </p>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
               {greeting}, {user?.full_name}!
             </h2>
             <p className="text-xs sm:text-sm text-slate-200/90 mt-1">
-              {user?.role === "PARENT"
-                ? "Live view of your child's attendance, classroom diary, announcements, and INR fee receipts."
-                : `${stats.total_students} active learners across ${stats.total_classrooms} standards · ${overallOccupancyPct}% campus capacity utilized`}
+              {isParent
+                ? "View your children's fee payment status, payment history, attendance, and classroom diary."
+                : isTeacher
+                  ? "Manage classroom attendance, daily parent diary updates, assigned parent concerns, and leaves."
+                  : `${stats.total_students} active learners across ${stats.total_classrooms} standards · ${overallOccupancyPct}% campus capacity utilized`}
             </p>
           </div>
 
-          {/* Interactive Campus Hub Quick-Action Toolbar */}
+          {/* Role-Scoped Quick-Action Toolbar */}
           {onNavigate && (
             <div className="flex flex-wrap gap-2">
-              {user?.role === "ADMIN" && (
+              {isAdmin && (
                 <button
                   onClick={() => onNavigate("students")}
                   className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
@@ -352,14 +364,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                   <Plus className="h-3.5 w-3.5" /> New Admission
                 </button>
               )}
-              <button
-                onClick={() => onNavigate("fees")}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-600 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
-              >
-                <IndianRupee className="h-3.5 w-3.5" />
-                {user?.role === "PARENT" ? "Fee Receipts" : "Collect Fee"}
-              </button>
-              {user?.role !== "PARENT" && (
+              {(isAdmin || isParent) && (
+                <button
+                  onClick={() => onNavigate("fees")}
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-600 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
+                >
+                  <IndianRupee className="h-3.5 w-3.5" />
+                  {isParent ? "Fee Receipts" : "Collect Fee"}
+                </button>
+              )}
+              {!isParent && (
                 <>
                   <button
                     onClick={() => onNavigate("attendance")}
@@ -375,95 +389,256 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                   </button>
                 </>
               )}
+              {!isAdmin && (
+                <button
+                  onClick={() => onNavigate("feedback")}
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-white/15 border border-white/30 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/25 transition"
+                >
+                  <MessageSquareHeart className="h-3.5 w-3.5" /> Parent Concerns
+                </button>
+              )}
             </div>
           )}
         </div>
 
-        {/* 4 Floating Sparkline KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <div
-            onClick={() => onNavigate?.("students")}
-            className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
-          >
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Total Enrollment
-              </p>
-              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
-                {stats.total_students} <span className="text-sm font-bold text-slate-500">Students</span>
-              </p>
-              <p className="inline-flex items-center gap-1 mt-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-                <TrendingUp className="h-3 w-3" /> {stats.total_classrooms} Standards Active
-              </p>
+        {/* 4 Floating KPI Cards — Strictly Scoped Per Role */}
+        {isAdmin && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div
+              onClick={() => onNavigate?.("students")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Total Enrollment
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
+                  {stats.total_students} <span className="text-sm font-bold text-slate-500">Students</span>
+                </p>
+                <p className="inline-flex items-center gap-1 mt-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                  <TrendingUp className="h-3 w-3" /> {stats.total_classrooms} Standards Active
+                </p>
+              </div>
+              <MiniSparkline points={[12, 18, 16, 22, 27, Math.max(28, stats.total_students)]} stroke="#10b981" />
             </div>
-            <MiniSparkline points={[12, 18, 16, 22, 27, Math.max(28, stats.total_students)]} stroke="#10b981" />
-          </div>
 
-          <div
-            onClick={() => onNavigate?.("fees")}
-            className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
-          >
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                {user?.role === "PARENT" ? "Fees Paid" : "Total Fees Collected"}
-              </p>
-              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-blue-950">
-                {formatINR(stats.collected_fees_inr)}
-              </p>
-              <p className="text-[11px] font-semibold text-slate-500 mt-1.5">
-                {collectionPct}% collected · Due {formatINR(stats.pending_fees_inr)}
-              </p>
+            <div
+              onClick={() => onNavigate?.("fees")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Total Fees Collected
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-blue-950">
+                  {formatINR(stats.collected_fees_inr)}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1.5">
+                  {collectionPct}% collected · Due {formatINR(stats.pending_fees_inr)}
+                </p>
+              </div>
+              <MiniSparkline points={[18, 26, 24, 34, 38, Math.max(40, collectionPct)]} stroke="#2563eb" />
             </div>
-            <MiniSparkline points={[18, 26, 24, 34, 38, Math.max(40, collectionPct)]} stroke="#2563eb" />
-          </div>
 
-          <div
-            onClick={() => onNavigate?.("attendance")}
-            className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
-          >
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Live Attendance
-              </p>
-              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-emerald-700">
-                {stats.attendance_rate}%
-              </p>
-              <p className="text-[11px] font-semibold text-slate-500 mt-1.5">
-                {stats.present_today} Present · {stats.late_today} Late · {stats.absent_today} Absent
-              </p>
+            <div
+              onClick={() => onNavigate?.("attendance")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Live Attendance
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-emerald-700">
+                  {stats.attendance_rate}%
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1.5">
+                  {stats.present_today} Present · {stats.late_today} Late · {stats.absent_today} Absent
+                </p>
+              </div>
+              <MiniSparkline points={[78, 84, 82, 89, 91, Math.max(85, stats.attendance_rate)]} stroke="#06b6d4" />
             </div>
-            <MiniSparkline points={[78, 84, 82, 89, 91, Math.max(85, stats.attendance_rate)]} stroke="#06b6d4" />
-          </div>
 
-          <div
-            onClick={() => onNavigate?.(user?.role === "PARENT" ? "notices" : "admissions")}
-            className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
-          >
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                {user?.role === "PARENT" ? "Campus Notices & Leaves" : "Admissions & Leaves"}
-              </p>
-              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
-                {user?.role === "PARENT" ? stats.total_announcements : stats.new_enquiries}
-                <span className="text-sm font-bold text-slate-500 ml-1.5">
-                  {user?.role === "PARENT" ? "Notices" : "New Enquiries"}
-                </span>
-              </p>
-              <p className="text-[11px] font-semibold text-amber-700 mt-1.5">
-                {stats.pending_leave_requests} pending leave approvals
-              </p>
+            <div
+              onClick={() => onNavigate?.("admissions")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Admissions & Leaves
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
+                  {stats.new_enquiries}
+                  <span className="text-sm font-bold text-slate-500 ml-1.5">New Enquiries</span>
+                </p>
+                <p className="text-[11px] font-semibold text-amber-700 mt-1.5">
+                  {stats.pending_leave_requests} pending leave approvals
+                </p>
+              </div>
+              <MiniSparkline points={[6, 9, 8, 12, 10, Math.max(11, stats.new_enquiries + 5)]} stroke="#f59e0b" />
             </div>
-            <MiniSparkline points={[6, 9, 8, 12, 10, Math.max(11, stats.new_enquiries + 5)]} stroke="#f59e0b" />
           </div>
-        </div>
+        )}
+
+        {isTeacher && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div
+              onClick={() => onNavigate?.("feedback")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Assigned Concerns
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-blue-950">
+                  {openFeedbackCount}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1">
+                  {feedbackItems.length} total concern(s) to review
+                </p>
+              </div>
+              <MessageSquareHeart className="h-8 w-8 text-blue-600 shrink-0" />
+            </div>
+
+            <div
+              onClick={() => onNavigate?.("attendance")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Teachers Attendance Today
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-emerald-700">
+                  {stats.teachers_present_today ?? 0} / {stats.total_teachers ?? 0}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1">
+                  Staff check-in &amp; student roll call
+                </p>
+              </div>
+              <CalendarCheck2 className="h-8 w-8 text-emerald-600 shrink-0" />
+            </div>
+
+            <div
+              onClick={() => onNavigate?.("notices")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  My Leave Requests
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-amber-700">
+                  {leaves.length}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1">
+                  {pendingLeaves.length} pending Principal review
+                </p>
+              </div>
+              <CalendarOff className="h-8 w-8 text-amber-500 shrink-0" />
+            </div>
+
+            <div
+              onClick={() => onNavigate?.("calendar")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Scheduled Holidays
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
+                  {holidays.length}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1">
+                  {stats.total_announcements} active campus notice(s)
+                </p>
+              </div>
+              <CalendarDays className="h-8 w-8 text-indigo-600 shrink-0" />
+            </div>
+          </div>
+        )}
+
+        {isParent && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div
+              onClick={() => onNavigate?.("students")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  My Children
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
+                  {students.length}
+                </p>
+                <p className="text-[11px] font-semibold text-emerald-700 mt-1">
+                  Linked student profile(s)
+                </p>
+              </div>
+              <Users className="h-8 w-8 text-blue-600 shrink-0" />
+            </div>
+
+            <div
+              onClick={() => onNavigate?.("fees")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  My Fees Paid
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-emerald-700">
+                  {formatINR(stats.collected_fees_inr)}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1">
+                  Total Billed: {formatINR(totalFeeBilled)}
+                </p>
+              </div>
+              <IndianRupee className="h-8 w-8 text-emerald-600 shrink-0" />
+            </div>
+
+            <div
+              onClick={() => onNavigate?.("fees")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Outstanding Dues
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-amber-700">
+                  {formatINR(stats.pending_fees_inr)}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1">
+                  {reminders.length} upcoming 3-day reminder(s)
+                </p>
+              </div>
+              <BellRing className="h-8 w-8 text-amber-500 shrink-0" />
+            </div>
+
+            <div
+              onClick={() => onNavigate?.("feedback")}
+              className="aurora-kpi-card rounded-2xl p-4 text-slate-900 cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  My Concerns & Leaves
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 text-blue-950">
+                  {feedbackItems.length}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500 mt-1">
+                  {stats.pending_leave_requests} pending leave request(s)
+                </p>
+              </div>
+              <MessageSquareHeart className="h-8 w-8 text-indigo-600 shrink-0" />
+            </div>
+          </div>
+        )}
       </section>
 
-      {/* 2. MAIN WORKSPACE: LEFT 8 COLS ANALYTICS + PODS | RIGHT 4 COLS LIVE CAMPUS PULSE */}
+      {/* 2. MAIN WORKSPACE: LEFT 8 COLS (ROLE-SCOPED) | RIGHT 4 COLS LIVE CAMPUS PULSE */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* LEFT / CENTER 8 COLUMNS */}
         <div className="xl:col-span-8 space-y-5">
-          {/* Row A: Revenue & Fee Structure Mix + Admissions Conversion Funnel */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* ADMIN EXCLUSIVE ANALYTICS: Fee Structure Mix + Admissions Funnel */}
+          {isAdmin && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Fee Structure Mix & Standard Breakdown */}
             <div className="lg:col-span-7 glass-panel rounded-[1.8rem] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -687,8 +862,203 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               )}
             </div>
           </div>
+          )}
 
-          {/* Row B: Pastel 3D Classroom Pods (Option 4) */}
+          {/* PARENT EXCLUSIVE WORKSPACE: Own Children Fee Payment Status & History + Linked Children */}
+          {isParent && (
+            <>
+              <div className="glass-panel rounded-[1.8rem] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900">
+                      My Children&apos;s Fee Payment Status &amp; History
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Private billing ledger scoped strictly to your registered children
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.("fees")}
+                    className="glass-btn-primary rounded-2xl px-4 py-2 text-xs font-bold"
+                  >
+                    Open Fee Ledger &amp; Receipts →
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                  <div className="md:col-span-4 flex flex-col items-center justify-center rounded-2xl bg-slate-50/80 border border-slate-200/70 p-4">
+                    <CircularRing
+                      percent={collectionPct}
+                      color="#10b981"
+                      size={104}
+                      strokeWidth={10}
+                      label={`${collectionPct}%`}
+                    />
+                    <p className="text-xs font-extrabold text-slate-800 mt-2">
+                      Paid {formatINR(stats.collected_fees_inr)} of {formatINR(totalFeeBilled)}
+                    </p>
+                  </div>
+                  <div className="md:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="glass-subcard rounded-2xl p-3.5">
+                      <p className="text-[11px] font-bold uppercase text-slate-500">Total Fees</p>
+                      <p className="text-xl font-extrabold text-slate-900 mt-1">
+                        {formatINR(totalFeeBilled)}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5">
+                      <p className="text-[11px] font-bold uppercase text-emerald-700">Fees Paid</p>
+                      <p className="text-xl font-extrabold text-emerald-900 mt-1">
+                        {formatINR(stats.collected_fees_inr)}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5">
+                      <p className="text-[11px] font-bold uppercase text-amber-800">Outstanding Dues</p>
+                      <p className="text-xl font-extrabold text-amber-950 mt-1">
+                        {formatINR(stats.pending_fees_inr)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                        <th className="py-2 pr-2">Receipt #</th>
+                        <th className="py-2 px-2">Student</th>
+                        <th className="py-2 px-2">Term / Plan</th>
+                        <th className="py-2 px-2">Due Date</th>
+                        <th className="py-2 px-2">Amount</th>
+                        <th className="py-2 pl-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {invoices.slice(0, 6).map((inv) => (
+                        <tr key={inv.id} className="hover:bg-slate-50/80">
+                          <td className="py-2 pr-2 font-mono font-bold text-slate-800">
+                            {inv.invoice_number}
+                          </td>
+                          <td className="py-2 px-2 font-semibold text-slate-800">{inv.child_name}</td>
+                          <td className="py-2 px-2 text-slate-600">{inv.billing_month}</td>
+                          <td className="py-2 px-2 text-slate-600">{inv.due_date}</td>
+                          <td className="py-2 px-2 font-extrabold text-slate-900">
+                            {formatINR(inv.total_amount)}
+                          </td>
+                          <td className="py-2 pl-2">
+                            <StatusBadge value={inv.status} />
+                          </td>
+                        </tr>
+                      ))}
+                      {invoices.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="py-4 text-center text-slate-500">
+                            No fee invoices billed for your children yet.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="glass-panel rounded-[1.8rem] p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900">My Registered Children</h3>
+                    <p className="text-xs text-slate-500">Classroom &amp; safety summary</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.("students")}
+                    className="text-xs font-bold text-blue-700 hover:underline"
+                  >
+                    Safety Details →
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {students.map((kid) => {
+                    const room = classrooms.find((r) => r.id === kid.classroom_id);
+                    const attRec = latestAttendanceRows.find((a) => a.child_id === kid.id);
+                    return (
+                      <div key={kid.id} className="glass-subcard rounded-2xl p-4 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <h4 className="font-extrabold text-sm text-slate-900">
+                              {kid.first_name} {kid.last_name}
+                            </h4>
+                            <p className="text-xs font-semibold text-blue-700">
+                              {kid.program_level} · {kid.classroom_name}
+                            </p>
+                          </div>
+                          {attRec ? (
+                            <StatusBadge value={attRec.status} />
+                          ) : (
+                            <StatusBadge value={kid.status} />
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          <strong>Class Teacher:</strong> {room?.lead_teacher_name || "Assigned by Office"}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          <strong>Allergies:</strong> {kid.allergies} · <strong>Pickup:</strong>{" "}
+                          {kid.authorized_pickup_persons}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* TEACHER EXCLUSIVE WORKSPACE: Assigned Concerns & Teaching Rooms */}
+          {isTeacher && (
+            <div className="glass-panel rounded-[1.8rem] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Assigned Parent Concerns &amp; Teaching Queue
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Concerns addressed to you from parents — review and update status directly
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.("feedback")}
+                  className="text-xs font-bold text-blue-700 hover:underline"
+                >
+                  Open Parent Concerns →
+                </button>
+              </div>
+              {feedbackItems.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {feedbackItems.slice(0, 4).map((fb) => (
+                    <div key={fb.id} className="glass-subcard rounded-2xl p-4 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-extrabold text-sm text-slate-900 truncate">
+                          {fb.subject}
+                        </h4>
+                        <StatusBadge value={fb.status} />
+                      </div>
+                      <p className="text-[11px] font-semibold text-blue-700">
+                        Student: {fb.child_name} · Parent: {fb.parent_name}
+                      </p>
+                      <p className="text-xs text-slate-600 line-clamp-2">{fb.message}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs font-semibold text-slate-500 glass-subcard rounded-2xl p-4">
+                  No parent concerns assigned to you right now.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Classroom Pods — Staff Only (Hidden from Parents) */}
+          {!isParent && (
           <div className="glass-panel rounded-[1.8rem] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -759,8 +1129,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               })}
             </div>
           </div>
+          )}
 
-          {/* Row C: Live Attendance Gauge + Standard & Classroom Capacity Matrix (Option 3) */}
+          {/* Live Attendance Gauge & Standard Capacity Matrix — Admin Only */}
+          {isAdmin && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div className="lg:col-span-5 glass-panel rounded-[1.8rem] p-5 flex flex-col justify-between gap-3">
               <div>
@@ -853,6 +1225,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               </div>
             </div>
           </div>
+          )}
         </div>
 
         {/* RIGHT 4 COLUMNS — LIVE CAMPUS PULSE DRAWER (Option 4) */}
@@ -870,7 +1243,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               </span>
             </div>
 
-            {/* Automated 3-Day Term Fee Reminders */}
+            {/* Automated 3-Day Term Fee Reminders — Admin & Parent Only */}
+            {!isTeacher && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
@@ -912,6 +1286,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                 </div>
               )}
             </div>
+            )}
 
             {/* Parent Feedback & Concerns */}
             <div className="space-y-2">

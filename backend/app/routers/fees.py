@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth import get_current_user, require_roles
+from app.auth import require_roles
 from app.config import get_settings
 from app.database import get_db
 from app.models import Child, FeeInvoice, FeeReminderLog, User
@@ -129,7 +129,7 @@ def _to_invoice_out(inv: FeeInvoice) -> FeeInvoiceOut:
 
 
 @router.get("/structure", response_model=list[FeeTierOut])
-def get_fee_structure(_: User = Depends(get_current_user)) -> list[FeeTierOut]:
+def get_fee_structure(_: User = Depends(require_roles("ADMIN", "PARENT"))) -> list[FeeTierOut]:
     """Return official Edu Vedha tiered fee structure per standard."""
     out: list[FeeTierOut] = []
     for t in FEE_TIERS:
@@ -301,7 +301,7 @@ def get_upcoming_fee_reminders(
     as_of_date: date | None = Query(default=None),
     days_before: int = Query(default=3, ge=0, le=30),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("ADMIN", "PARENT")),
 ) -> list[FeeReminderOut]:
     """Return automated 3-day-advance and overdue term fee reminders for parents & staff."""
     check_date = as_of_date or date.today()
@@ -340,7 +340,7 @@ def dispatch_fee_reminders(
 def list_invoices(
     status_filter: str | None = Query(default=None, alias="status"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("ADMIN", "PARENT")),
 ) -> list[FeeInvoiceOut]:
     """List fee invoices (parents only see their own children's invoices)."""
     stmt = (

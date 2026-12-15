@@ -41,18 +41,39 @@ def get_dashboard_stats(
     else:
         child_ids = list(db.scalars(select(Child.id).where(Child.status == "ACTIVE")).all())
 
-    total_students = db.scalar(select(func.count(Child.id)).where(*child_filter)) or 0
-    total_classrooms = db.scalar(select(func.count(Classroom.id))) or 0
+    total_students = (
+        0
+        if current_user.role == "TEACHER"
+        else (db.scalar(select(func.count(Child.id)).where(*child_filter)) or 0)
+    )
+    if current_user.role == "PARENT":
+        total_classrooms = (
+            db.scalar(
+                select(func.count(func.distinct(Child.classroom_id))).where(
+                    Child.parent_id == current_user.id,
+                    Child.status == "ACTIVE",
+                )
+            )
+            or 0
+        )
+    else:
+        total_classrooms = db.scalar(select(func.count(Classroom.id))) or 0
 
     att_scope = [Attendance.attendance_date == stats_date]
     if current_user.role == "PARENT":
         att_scope.append(Attendance.child_id.in_(child_ids) if child_ids else Attendance.child_id == -1)
 
-    att_rows = db.scalars(select(Attendance).where(*att_scope)).all()
-    present_today = sum(1 for a in att_rows if a.status == "PRESENT")
-    absent_today = sum(1 for a in att_rows if a.status == "ABSENT")
-    late_today = sum(1 for a in att_rows if a.status == "LATE")
-    attendance_rate = round(((present_today + late_today) / total_students) * 100, 1) if total_students else 0.0
+    if current_user.role == "TEACHER":
+        present_today = 0
+        absent_today = 0
+        late_today = 0
+        attendance_rate = 0.0
+    else:
+        att_rows = db.scalars(select(Attendance).where(*att_scope)).all()
+        present_today = sum(1 for a in att_rows if a.status == "PRESENT")
+        absent_today = sum(1 for a in att_rows if a.status == "ABSENT")
+        late_today = sum(1 for a in att_rows if a.status == "LATE")
+        attendance_rate = round(((present_today + late_today) / total_students) * 100, 1) if total_students else 0.0
 
     inv_scope = []
     leave_scope = [LeaveRequest.status == "PENDING"]
@@ -67,43 +88,63 @@ def get_dashboard_stats(
     elif current_user.role == "TEACHER":
         leave_scope.append(LeaveRequest.user_id == current_user.id)
 
-    invoices = db.scalars(select(FeeInvoice).where(*inv_scope)).all()
-    pending_fees = sum(float(inv.total_amount) for inv in invoices if inv.status in {"PENDING", "OVERDUE"})
-    collected_fees = sum(float(inv.total_amount) for inv in invoices if inv.status == "PAID")
+    if current_user.role == "TEACHER":
+        invoices = []
+        pending_fees = 0.0
+        collected_fees = 0.0
+    else:
+        invoices = db.scalars(select(FeeInvoice).where(*inv_scope)).all()
+        pending_fees = sum(float(inv.total_amount) for inv in invoices if inv.status in {"PENDING", "OVERDUE"})
+        collected_fees = sum(float(inv.total_amount) for inv in invoices if inv.status == "PAID")
 
     pending_leaves = db.scalar(select(func.count(LeaveRequest.id)).where(*leave_scope)) or 0
     total_announcements = db.scalar(select(func.count(Announcement.id))) or 0
     new_enquiries = (
         db.scalar(select(func.count(AdmissionEnquiry.id)).where(AdmissionEnquiry.status == "NEW")) or 0
-        if current_user.role in {"ADMIN", "TEACHER"}
+        if current_user.role == "ADMIN"
         else 0
     )
 
     feedback_scope = [ParentFeedback.status != "RESOLVED"]
     if current_user.role == "PARENT":
         feedback_scope.append(ParentFeedback.parent_id == current_user.id)
+    elif current_user.role == "TEACHER":
+        feedback_scope.append(
+            or_(
+                ParentFeedback.teacher_id == current_user.id,
+                ParentFeedback.teacher_id.is_(None),
+            )
+        )
     open_feedback_count = db.scalar(select(func.count(ParentFeedback.id)).where(*feedback_scope)) or 0
 
     today = date.today()
     reminder_cutoff = today + timedelta(days=3)
-    upcoming_fee_reminders = sum(
-        1
-        for inv in invoices
-        if inv.status in {"PENDING", "OVERDUE"} and inv.due_date <= reminder_cutoff
+    upcoming_fee_reminders = (
+        0
+        if current_user.role == "TEACHER"
+        else sum(
+            1
+            for inv in invoices
+            if inv.status in {"PENDING", "OVERDUE"} and inv.due_date <= reminder_cutoff
+        )
     )
 
-    total_teachers = (
-        db.scalar(select(func.count(User.id)).where(User.role == "TEACHER", User.is_active.is_(True))) or 0
-    )
-    teachers_present_today = (
-        db.scalar(
-            select(func.count(TeacherAttendance.id)).where(
-                TeacherAttendance.attendance_date == today,
-                TeacherAttendance.status.in_(["PRESENT", "LATE", "HALF_DAY"]),
-            )
+    if current_user.role == "PARENT":
+        total_teachers = 0
+        teachers_present_today = 0
+    else:
+        total_teachers = (
+            db.scalar(select(func.count(User.id)).where(User.role == "TEACHER", User.is_active.is_(True))) or 0
         )
-        or 0
-    )
+        teachers_present_today = (
+            db.scalar(
+                select(func.count(TeacherAttendance.id)).where(
+                    TeacherAttendance.attendance_date == today,
+                    TeacherAttendance.status.in_(["PRESENT", "LATE", "HALF_DAY"]),
+                )
+            )
+            or 0
+        )
 
     return DashboardStats(
         total_students=total_students,

@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Clock, MessageSquareHeart, Plus, Send, Trash2 } from "lucide-react";
+import { CheckCircle2, Clock, MessageSquareHeart, Plus, Send, Trash2, UserCheck } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
-import type { Child, FeedbackStatus, ParentFeedback } from "../types";
+import type { Child, FeedbackStatus, FeedbackTeacher, ParentFeedback } from "../types";
 
 const CATEGORIES = [
   "Academics",
@@ -15,10 +15,17 @@ const CATEGORIES = [
   "General",
 ];
 
+const STATUS_LABELS: Record<FeedbackStatus, string> = {
+  OPEN: "Pending",
+  IN_REVIEW: "In Progress",
+  RESOLVED: "Resolved",
+};
+
 export const FeedbackPage: React.FC = () => {
   const { user } = useAuth();
   const [items, setItems] = useState<ParentFeedback[]>([]);
   const [children, setChildren] = useState<Child[]>([]);
+  const [teachers, setTeachers] = useState<FeedbackTeacher[]>([]);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
@@ -26,21 +33,26 @@ export const FeedbackPage: React.FC = () => {
 
   const [form, setForm] = useState({
     child_id: "",
+    teacher_id: "",
     category: "Academics",
     subject: "",
     message: "",
   });
 
   const loadData = async () => {
-    const [fbList, kids] = await Promise.all([
+    const [fbList, kids, tList] = await Promise.all([
       apiRequest<ParentFeedback[]>("/feedback"),
       apiRequest<Child[]>("/children"),
+      apiRequest<FeedbackTeacher[]>("/feedback/teachers"),
     ]);
     setItems(fbList);
     setChildren(kids);
-    if (kids.length > 0 && !form.child_id) {
-      setForm((prev) => ({ ...prev, child_id: String(kids[0].id) }));
-    }
+    setTeachers(tList);
+    setForm((prev) => ({
+      ...prev,
+      child_id: prev.child_id || (kids.length > 0 ? String(kids[0].id) : ""),
+      teacher_id: prev.teacher_id || (tList.length > 0 ? String(tList[0].id) : ""),
+    }));
   };
 
   useEffect(() => {
@@ -57,6 +69,7 @@ export const FeedbackPage: React.FC = () => {
         method: "POST",
         body: JSON.stringify({
           child_id: form.child_id ? Number(form.child_id) : null,
+          teacher_id: form.teacher_id ? Number(form.teacher_id) : null,
           category: form.category,
           subject: form.subject,
           message: form.message,
@@ -106,7 +119,13 @@ export const FeedbackPage: React.FC = () => {
       <PageHeroBanner
         eyebrow="Parent Care & Communication"
         title="Parent Feedback & Concerns"
-        subtitle="Share academic or care concerns (such as extra reading support) directly with teachers & principal."
+        subtitle={
+          user?.role === "ADMIN"
+            ? "Monitor all school-wide parent concerns, assigned teachers, statuses, and resolutions."
+            : user?.role === "TEACHER"
+              ? "Review parent concerns assigned to you and update progress or resolution notes."
+              : "Select your child's concerned teacher and share academic or care feedback."
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -115,24 +134,26 @@ export const FeedbackPage: React.FC = () => {
               className="rounded-2xl bg-white/95 px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none"
             >
               <option value="ALL">All Concerns</option>
-              <option value="OPEN">Open</option>
-              <option value="IN_REVIEW">In Review</option>
+              <option value="OPEN">Pending</option>
+              <option value="IN_REVIEW">In Progress</option>
               <option value="RESOLVED">Resolved</option>
             </select>
-            <button
-              type="button"
-              onClick={() => setShowForm((s) => !s)}
-              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 border border-white/30 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg hover:brightness-110 transition"
-            >
-              <Plus className="h-4 w-4" />
-              {showForm ? "Close Form" : "Share Feedback / Concern"}
-            </button>
+            {user?.role === "PARENT" && (
+              <button
+                type="button"
+                onClick={() => setShowForm((s) => !s)}
+                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 border border-white/30 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg hover:brightness-110 transition"
+              >
+                <Plus className="h-4 w-4" />
+                {showForm ? "Close Form" : "Share Feedback / Concern"}
+              </button>
+            )}
           </div>
         }
         stats={[
           { label: "Total Concerns", value: items.length, tone: "cyan" },
-          { label: "Open", value: openCount, tone: openCount > 0 ? "rose" : "emerald" },
-          { label: "In Review", value: reviewCount, tone: "amber" },
+          { label: "Pending", value: openCount, tone: openCount > 0 ? "rose" : "emerald" },
+          { label: "In Progress", value: reviewCount, tone: "amber" },
           { label: "Resolved", value: resolvedCount, tone: "emerald" },
         ]}
       />
@@ -143,7 +164,7 @@ export const FeedbackPage: React.FC = () => {
         </div>
       )}
 
-      {(showForm || (user?.role === "PARENT" && items.length === 0)) && (
+      {user?.role === "PARENT" && (showForm || items.length === 0) && (
         <form onSubmit={handleSubmit} className="glass-panel rounded-3xl p-6 space-y-4">
           <div className="flex items-center gap-2.5">
             <div className="icon-3d-badge h-9 w-9 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex items-center justify-center">
@@ -152,12 +173,12 @@ export const FeedbackPage: React.FC = () => {
             <div>
               <h3 className="font-extrabold text-slate-900">Submit Parent Feedback or Concern</h3>
               <p className="text-xs text-slate-500">
-                Teachers and Principal receive this immediately and post follow-up notes here.
+                Select the concerned teacher so they can review and respond directly (monitored by Principal).
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <select
               value={form.child_id}
               onChange={(e) => setForm({ ...form, child_id: e.target.value })}
@@ -166,7 +187,19 @@ export const FeedbackPage: React.FC = () => {
               <option value="">General / Campus Feedback</option>
               {children.map((c) => (
                 <option key={c.id} value={String(c.id)}>
-                  {c.first_name} {c.last_name} ({c.program_level})
+                  Student: {c.first_name} {c.last_name} ({c.program_level})
+                </option>
+              ))}
+            </select>
+            <select
+              value={form.teacher_id}
+              onChange={(e) => setForm({ ...form, teacher_id: e.target.value })}
+              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
+            >
+              <option value="">Teacher: Any / Principal</option>
+              {teachers.map((t) => (
+                <option key={t.id} value={String(t.id)}>
+                  Teacher: {t.full_name}
                 </option>
               ))}
             </select>
@@ -200,7 +233,10 @@ export const FeedbackPage: React.FC = () => {
           />
 
           <div className="flex justify-end">
-            <button type="submit" className="glass-btn-primary inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-bold">
+            <button
+              type="submit"
+              className="glass-btn-primary inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-bold"
+            >
               <Send className="h-4 w-4" /> Submit Concern
             </button>
           </div>
@@ -217,13 +253,9 @@ export const FeedbackPage: React.FC = () => {
                     {item.category}
                   </span>
                   <h3 className="font-extrabold text-base text-slate-900 mt-1">{item.subject}</h3>
-                  <p className="text-xs font-semibold text-slate-500">
-                    {item.child_name}
-                    {item.classroom_name ? ` · ${item.classroom_name}` : ""} · Parent: {item.parent_name}
-                  </p>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <StatusBadge value={item.status} />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <StatusBadge value={STATUS_LABELS[item.status] || item.status} />
                   {(user?.role === "ADMIN" || (user?.role === "PARENT" && item.status === "OPEN")) && (
                     <button
                       type="button"
@@ -237,6 +269,27 @@ export const FeedbackPage: React.FC = () => {
                 </div>
               </div>
 
+              <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-3 text-[11px] space-y-1 text-slate-700">
+                <p>
+                  <strong>Parent:</strong> {item.parent_name}
+                </p>
+                <p>
+                  <strong>Student:</strong> {item.child_name}
+                  {item.classroom_name ? ` (${item.classroom_name})` : ""}
+                </p>
+                <p className="flex items-center gap-1.5 text-blue-900 font-semibold">
+                  <UserCheck className="h-3.5 w-3.5 text-blue-600" />
+                  <span>
+                    <strong>Assigned Teacher:</strong> {item.teacher_name || "Unassigned"}
+                  </span>
+                </p>
+                {item.responder_name && (
+                  <p className="text-emerald-800 font-semibold">
+                    <strong>Resolved / Updated By:</strong> {item.responder_name}
+                  </p>
+                )}
+              </div>
+
               <div className="glass-subcard rounded-2xl p-3.5 text-xs text-slate-700 leading-relaxed">
                 {item.message}
               </div>
@@ -244,7 +297,7 @@ export const FeedbackPage: React.FC = () => {
               {item.staff_response && (
                 <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200 p-3.5 text-xs space-y-1">
                   <p className="font-extrabold text-emerald-900">
-                    School Response {item.responder_name ? `(${item.responder_name})` : ""}
+                    Resolution Details {item.responder_name ? `(${item.responder_name})` : ""}
                   </p>
                   <p className="text-emerald-950">{item.staff_response}</p>
                 </div>
@@ -254,7 +307,7 @@ export const FeedbackPage: React.FC = () => {
             {isStaff && (
               <div className="pt-2 border-t border-slate-200/70 space-y-2">
                 <input
-                  placeholder="Write teacher/principal follow-up note..."
+                  placeholder="Write teacher/principal resolution note..."
                   value={replyDrafts[item.id] ?? item.staff_response}
                   onChange={(e) => setReplyDrafts({ ...replyDrafts, [item.id]: e.target.value })}
                   className="glass-input w-full rounded-xl px-3 py-1.5 text-xs"
@@ -265,14 +318,14 @@ export const FeedbackPage: React.FC = () => {
                     onClick={() => handleReply(item.id, "IN_REVIEW")}
                     className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition"
                   >
-                    <Clock className="h-3 w-3" /> In Review
+                    <Clock className="h-3 w-3" /> In Progress
                   </button>
                   <button
                     type="button"
                     onClick={() => handleReply(item.id, "RESOLVED")}
                     className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700 transition"
                   >
-                    <CheckCircle2 className="h-3 w-3" /> Reply & Resolve
+                    <CheckCircle2 className="h-3 w-3" /> Resolve
                   </button>
                 </div>
               </div>

@@ -170,6 +170,12 @@ export interface AdmissionEnquiry {
 
 export type FeedbackStatus = "OPEN" | "IN_REVIEW" | "RESOLVED";
 
+export interface FeedbackTeacher {
+  id: number;
+  full_name: string;
+  email: string;
+}
+
 export interface ParentFeedback {
   id: number;
   child_id: number | null;
@@ -178,6 +184,8 @@ export interface ParentFeedback {
   parent_id: number;
   parent_name: string;
   parent_phone: string;
+  teacher_id?: number | null;
+  teacher_name?: string;
   category: string;
   subject: string;
   message: string;

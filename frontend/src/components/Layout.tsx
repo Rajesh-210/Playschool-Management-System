@@ -53,16 +53,16 @@ const NAV_ITEMS: {
   roles?: Array<"ADMIN" | "TEACHER" | "PARENT">;
 }[] = [
   { id: "dashboard", label: "Campus Hub", icon: LayoutDashboard },
-  { id: "admissions", label: "Admissions", icon: ClipboardCheck, roles: ["ADMIN", "TEACHER"] },
+  { id: "admissions", label: "Admissions", icon: ClipboardCheck, roles: ["ADMIN"] },
   { id: "students", label: "Students & Safety", icon: Baby },
   { id: "classrooms", label: "Classrooms", icon: Building2 },
   { id: "attendance", label: "Attendance", icon: CalendarCheck2 },
   { id: "daily_logs", label: "Parent Diary", icon: BookOpenCheck },
-  { id: "fees", label: "Fee Ledger", icon: IndianRupee },
+  { id: "fees", label: "Fee Ledger", icon: IndianRupee, roles: ["ADMIN", "PARENT"] },
   { id: "notices", label: "Notices & Leaves", icon: Megaphone },
   { id: "feedback", label: "Parent Concerns", icon: MessageSquareHeart },
   { id: "calendar", label: "Holidays & Calendar", icon: CalendarDays },
-  { id: "users", label: "Staff & Parents", icon: Users, roles: ["ADMIN", "TEACHER"] },
+  { id: "users", label: "Staff & Parents", icon: Users, roles: ["ADMIN"] },
 ];
 
 export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children }) => {
@@ -117,10 +117,10 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
                 />
               </div>
               <div className="min-w-0">
-                <h1 className="font-extrabold text-sm sm:text-base text-slate-900 leading-tight tracking-tight">
+                <h1 className="school-brand-font text-xl sm:text-2xl text-blue-950 leading-none">
                   {SCHOOL_INFO.name}
                 </h1>
-                <p className="text-[11px] font-semibold text-blue-700 flex items-center gap-1.5 mt-0.5">
+                <p className="text-[11px] font-semibold text-blue-700 flex items-center gap-1.5 mt-1">
                   <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]" />
                   {SCHOOL_INFO.shortAddress} · {SCHOOL_INFO.programsSummary}
                 </p>
@@ -216,8 +216,9 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
         {/* Unified Campus Footer */}
         <footer className="no-print glass-subcard rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-extrabold text-slate-900">
-              © {new Date().getFullYear()} {SCHOOL_INFO.name}
+            <span className="text-slate-700">
+              © {new Date().getFullYear()}{" "}
+              <span className="school-brand-font text-base text-blue-950">{SCHOOL_INFO.name}</span>
             </span>
             <span className="text-slate-300">·</span>
             <span className="inline-flex items-center gap-1">

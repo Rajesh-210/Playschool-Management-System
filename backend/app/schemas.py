@@ -41,6 +41,13 @@ def _validate_ten_digit_phone(value: str) -> str:
     return cleaned
 
 
+def _validate_alpha_name(value: str) -> str:
+    cleaned = " ".join(value.strip().split())
+    if len(cleaned) < 2 or not re.fullmatch(r"[A-Za-z .]+", cleaned):
+        raise ValueError("Contact name must contain alphabetic characters only (no digits or symbols).")
+    return cleaned
+
+
 UserRole = Literal["ADMIN", "TEACHER", "PARENT"]
 AttendanceStatus = Literal["PRESENT", "ABSENT", "LATE"]
 MealStatus = Literal["All", "Half", "None"]
@@ -151,6 +158,11 @@ class ChildBase(BaseModel):
 
 
 class ChildCreate(ChildBase):
+    @field_validator("emergency_contact_name")
+    @classmethod
+    def check_contact_name(cls, value: str) -> str:
+        return _validate_alpha_name(value)
+
     @field_validator("emergency_contact_phone")
     @classmethod
     def check_phone(cls, value: str) -> str:
@@ -173,6 +185,13 @@ class ChildUpdate(BaseModel):
     authorized_pickup_persons: str | None = None
     classroom_id: int | None = None
     status: str | None = None
+
+    @field_validator("emergency_contact_name")
+    @classmethod
+    def check_contact_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        return _validate_alpha_name(value)
 
     @field_validator("emergency_contact_phone")
     @classmethod
@@ -408,8 +427,15 @@ class AdmissionEnquiryOut(AdmissionEnquiryCreate):
     model_config = ConfigDict(from_attributes=True)
 
 
+class FeedbackTeacherOut(BaseModel):
+    id: int
+    full_name: str
+    email: str
+
+
 class ParentFeedbackCreate(BaseModel):
     child_id: int | None = None
+    teacher_id: int | None = None
     category: str = Field(default="Academics", min_length=2, max_length=40)
     subject: str = Field(min_length=3, max_length=160)
     message: str = Field(min_length=5)
@@ -428,6 +454,8 @@ class ParentFeedbackOut(BaseModel):
     parent_id: int
     parent_name: str = ""
     parent_phone: str = ""
+    teacher_id: int | None = None
+    teacher_name: str = ""
     category: str
     subject: str
     message: str

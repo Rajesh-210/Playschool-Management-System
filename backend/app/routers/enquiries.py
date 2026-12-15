@@ -45,9 +45,9 @@ def submit_enquiry(
 @router.get("", response_model=list[AdmissionEnquiryOut])
 def list_enquiries(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles("ADMIN", "TEACHER")),
+    _: User = Depends(require_roles("ADMIN")),
 ) -> list[AdmissionEnquiryOut]:
-    """List all admission enquiries (ADMIN or TEACHER)."""
+    """List all admission enquiries (ADMIN only)."""
     enquiries = db.scalars(
         select(AdmissionEnquiry).order_by(AdmissionEnquiry.created_at.desc(), AdmissionEnquiry.id.desc())
     ).all()
@@ -59,7 +59,7 @@ def update_enquiry(
     enquiry_id: int,
     payload: AdmissionEnquiryUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles("ADMIN", "TEACHER")),
+    _: User = Depends(require_roles("ADMIN")),
 ) -> AdmissionEnquiryOut:
     """Update admission enquiry status or follow-up notes."""
     enquiry = db.get(AdmissionEnquiry, enquiry_id)

@@ -6,37 +6,61 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.auth import get_current_user, require_roles
 from app.database import get_db
-from app.models import Classroom, User
+from app.models import Child, Classroom, User
 from app.schemas import ClassroomCreate, ClassroomOut, ClassroomUpdate
 
 router = APIRouter(prefix="/classrooms", tags=["Classrooms"])
 
 
-def _to_classroom_out(room: Classroom) -> ClassroomOut:
+def _to_classroom_out(room: Classroom, current_user: User | None = None) -> ClassroomOut:
+    is_parent = current_user is not None and current_user.role == "PARENT"
+    enrolled = (
+        sum(
+            1
+            for c in room.children
+            if c.status == "ACTIVE" and c.parent_id == current_user.id
+        )
+        if is_parent and current_user is not None
+        else sum(1 for c in room.children if c.status == "ACTIVE")
+    )
     return ClassroomOut(
         id=room.id,
         name=room.name,
         program_level=room.program_level,
         age_group=room.age_group,
-        capacity=room.capacity,
+        capacity=max(1, enrolled) if is_parent else room.capacity,
         lead_teacher_id=room.lead_teacher_id,
         lead_teacher_name=room.lead_teacher.full_name if room.lead_teacher else None,
-        enrolled_count=sum(1 for c in room.children if c.status == "ACTIVE"),
+        enrolled_count=enrolled,
     )
 
 
 @router.get("", response_model=list[ClassroomOut])
 def list_classrooms(
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ) -> list[ClassroomOut]:
-    """List all classrooms with lead teacher and enrolled student count."""
-    rooms = db.scalars(
+    """List classrooms (parents see only classrooms their own children attend, without school-wide occupancy)."""
+    stmt = (
         select(Classroom)
         .options(joinedload(Classroom.lead_teacher), joinedload(Classroom.children))
         .order_by(Classroom.id)
-    ).unique().all()
-    return [_to_classroom_out(room) for room in rooms]
+    )
+    if current_user.role == "PARENT":
+        parent_room_ids = list(
+            db.scalars(
+                select(Child.classroom_id).where(
+                    Child.parent_id == current_user.id,
+                    Child.status == "ACTIVE",
+                )
+            ).all()
+        )
+        if not parent_room_ids:
+            return []
+        stmt = stmt.where(Classroom.id.in_(parent_room_ids))
+
+    rooms = db.scalars(stmt).unique().all()
+    return [_to_classroom_out(room, current_user) for room in rooms]
 
 
 @router.post("", response_model=ClassroomOut, status_code=status.HTTP_201_CREATED)

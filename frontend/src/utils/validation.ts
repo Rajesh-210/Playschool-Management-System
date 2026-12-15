@@ -39,3 +39,11 @@ export function validateTenDigitPhone(value: string): string | null {
   }
   return null;
 }
+
+export function validateAlphaName(value: string, label = "Contact Name"): string | null {
+  const trimmed = value.trim();
+  if (trimmed.length < 2 || !/^[A-Za-z .]+$/.test(trimmed)) {
+    return `${label} must contain only alphabetic characters (no digits or symbols).`;
+  }
+  return null;
+}

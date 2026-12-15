@@ -57,7 +57,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0005_teacher_student_leaves"
+        assert version_row[0] == "0006_feedback_teacher_id"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -210,12 +210,17 @@ def test_feedback_teacher_attendance_holidays_and_fee_reminders(client: TestClie
     parent_headers = _login(client, "rajesh.parent@example.com")
     other_parent_headers = _login(client, "sneha.parent@example.com")
 
-    # 1. Parent Feedback / Concerns
+    # 1. Parent Feedback / Concerns with Concerned Teacher assignment
+    fb_teachers = client.get("/api/v1/feedback/teachers", headers=parent_headers)
+    assert fb_teachers.status_code == 200
+    assigned_teacher_id = fb_teachers.json()[0]["id"]
+
     fb_res = client.post(
         "/api/v1/feedback",
         headers=parent_headers,
         json={
             "child_id": 1,
+            "teacher_id": assigned_teacher_id,
             "category": "Academics",
             "subject": "Reading Fluency Support",
             "message": "My child is not reading properly, please take special care.",
@@ -224,6 +229,7 @@ def test_feedback_teacher_attendance_holidays_and_fee_reminders(client: TestClie
     assert fb_res.status_code == 201
     fb_id = fb_res.json()["id"]
     assert fb_res.json()["status"] == "OPEN"
+    assert fb_res.json()["teacher_id"] == assigned_teacher_id
 
     # Parent cannot submit feedback for another parent's child
     forbidden_fb = client.post(
@@ -468,6 +474,50 @@ def test_feedback_teacher_attendance_holidays_and_fee_reminders(client: TestClie
             json={"current_password": "Password123!", "new_password": weak_pw},
         )
         assert weak_cpw.status_code == 422
+
+    # 8. Role Restrictions: Teacher blocked from Fees & Enquiries; Parent scoped classrooms & stats
+    assert client.get("/api/v1/fees", headers=teacher_headers).status_code == 403
+    assert client.get("/api/v1/fees/reminders", headers=teacher_headers).status_code == 403
+    assert client.get("/api/v1/enquiries", headers=teacher_headers).status_code == 403
+
+    t_stats = client.get("/api/v1/dashboard/stats", headers=teacher_headers)
+    assert t_stats.status_code == 200
+    assert t_stats.json()["collected_fees_inr"] == 0.0
+    assert t_stats.json()["pending_fees_inr"] == 0.0
+    assert t_stats.json()["total_students"] == 0
+    assert t_stats.json()["new_enquiries"] == 0
+
+    p_rooms = client.get("/api/v1/classrooms", headers=parent_headers)
+    assert p_rooms.status_code == 200
+    # Rajesh Kumar has 3 children (2 seeded + Kiran added above) across 2 classrooms; school has 9 total
+    assert len(p_rooms.json()) == 2
+    assert sum(r["enrolled_count"] for r in p_rooms.json()) == 3
+
+    # 9. Emergency Contact Name cannot be an 11-digit number like "70323450625"
+    bad_contact_name = client.post(
+        "/api/v1/children",
+        headers=admin_headers,
+        json={
+            "first_name": "Kiran",
+            "last_name": "Rao",
+            "date_of_birth": "2023-05-10",
+            "gender": "Male",
+            "emergency_contact_name": "70323450625",
+            "emergency_contact_phone": "8309818360",
+            "authorized_pickup_persons": "Mother",
+            "parent_id": 4,
+            "classroom_id": 1,
+        },
+    )
+    assert bad_contact_name.status_code == 422
+
+    # Editing existing child rejects >10 digit phone
+    bad_edit_phone = client.patch(
+        f"/api/v1/children/{valid_child.json()['id']}",
+        headers=admin_headers,
+        json={"emergency_contact_phone": "70323450625"},
+    )
+    assert bad_edit_phone.status_code == 422
 
 
 def test_public_enquiry_conversion_and_user_management(client: TestClient):

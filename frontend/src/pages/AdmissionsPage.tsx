@@ -6,7 +6,7 @@ import { PasswordCriteriaBox } from "../components/PasswordCriteriaBox";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type { AdmissionEnquiry, Classroom, EnquiryStatus } from "../types";
-import { validatePassword } from "../utils/validation";
+import { validateAlphaName, validateAlphaPickup, validatePassword, validateTenDigitPhone } from "../utils/validation";
 
 export const AdmissionsPage: React.FC = () => {
   const { user } = useAuth();
@@ -54,9 +54,9 @@ export const AdmissionsPage: React.FC = () => {
     setError("");
     setConvertForm({
       classroom_id: matchedRoom ? matchedRoom.id : 1,
-      emergency_contact_name: enq.parent_name,
-      emergency_contact_phone: enq.parent_phone,
-      authorized_pickup_persons: enq.parent_name,
+      emergency_contact_name: enq.parent_name.replace(/[^A-Za-z .]/g, ""),
+      emergency_contact_phone: enq.parent_phone.replace(/\D/g, "").slice(-10),
+      authorized_pickup_persons: "Mother",
       allergies: "None",
       default_password: "Password123!",
     });
@@ -66,6 +66,21 @@ export const AdmissionsPage: React.FC = () => {
     e.preventDefault();
     if (!converting) return;
     setError("");
+    const contactNameErr = validateAlphaName(convertForm.emergency_contact_name, "Emergency Contact Name");
+    if (contactNameErr) {
+      setError(contactNameErr);
+      return;
+    }
+    const phoneErr = validateTenDigitPhone(convertForm.emergency_contact_phone);
+    if (phoneErr) {
+      setError(phoneErr);
+      return;
+    }
+    const pickupErr = validateAlphaPickup(convertForm.authorized_pickup_persons);
+    if (pickupErr) {
+      setError(pickupErr);
+      return;
+    }
     const pwErr = validatePassword(convertForm.default_password);
     if (pwErr) {
       setError(pwErr);
@@ -229,28 +244,41 @@ export const AdmissionsPage: React.FC = () => {
               </div>
               <input
                 required
-                placeholder="Emergency Contact Name"
+                placeholder="Emergency Contact Name (Alphabets only)"
                 value={convertForm.emergency_contact_name}
                 onChange={(e) =>
-                  setConvertForm({ ...convertForm, emergency_contact_name: e.target.value })
+                  setConvertForm({
+                    ...convertForm,
+                    emergency_contact_name: e.target.value.replace(/[^A-Za-z .]/g, ""),
+                  })
                 }
                 className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
               />
               <input
                 required
-                placeholder="Emergency Contact Phone"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="\d{10}"
+                placeholder="Emergency Contact Phone (10 digits)"
                 value={convertForm.emergency_contact_phone}
                 onChange={(e) =>
-                  setConvertForm({ ...convertForm, emergency_contact_phone: e.target.value })
+                  setConvertForm({
+                    ...convertForm,
+                    emergency_contact_phone: e.target.value.replace(/\D/g, "").slice(0, 10),
+                  })
                 }
                 className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
               />
               <input
                 required
-                placeholder="Authorized Pickup Persons"
+                placeholder="Authorized Pickup (e.g. Mother, Father)"
                 value={convertForm.authorized_pickup_persons}
                 onChange={(e) =>
-                  setConvertForm({ ...convertForm, authorized_pickup_persons: e.target.value })
+                  setConvertForm({
+                    ...convertForm,
+                    authorized_pickup_persons: e.target.value.replace(/[^A-Za-z ]/g, ""),
+                  })
                 }
                 className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
               />
