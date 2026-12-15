@@ -49,11 +49,11 @@ const ROLE_TABS: {
 ];
 
 const PROGRAM_BADGE_STYLES: Record<string, string> = {
-  Playgroup: "bg-sky-500/15 border-sky-300/70 text-sky-900",
-  Nursery: "bg-emerald-500/15 border-emerald-300/70 text-emerald-900",
-  LKG: "bg-violet-500/15 border-violet-300/70 text-violet-900",
-  UKG: "bg-amber-500/15 border-amber-300/70 text-amber-900",
-  "1st – 5th Std": "bg-teal-500/15 border-teal-300/70 text-teal-900",
+  Playgroup: "bg-sky-400/20 border-sky-200/50 text-sky-50",
+  Nursery: "bg-emerald-400/20 border-emerald-200/50 text-emerald-50",
+  LKG: "bg-violet-400/20 border-violet-200/50 text-violet-50",
+  UKG: "bg-amber-400/20 border-amber-200/50 text-amber-50",
+  "1st – 5th Std": "bg-cyan-400/20 border-cyan-200/50 text-cyan-50",
 };
 
 export const LoginPage: React.FC = () => {
@@ -136,10 +136,17 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col justify-between p-4 md:p-6 overflow-hidden">
-      {/* Top Minimal Brand Bar */}
-      <header className="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 py-1">
-        <div className="flex items-center gap-2.5 glass-panel rounded-full px-3.5 py-1.5">
+    <div className="liquid-glass-stage relative min-h-screen flex flex-col justify-between p-4 md:p-6 overflow-hidden">
+      {/* Ambient Liquid Light Orbs Behind Glass for Optical Refraction */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="animate-float-slow absolute -top-24 -left-20 h-96 w-96 rounded-full bg-gradient-to-br from-sky-400/45 to-blue-600/35 blur-3xl" />
+        <div className="animate-float-slow absolute top-1/3 -right-24 h-[26rem] w-[26rem] rounded-full bg-gradient-to-br from-teal-300/45 to-cyan-500/35 blur-3xl" />
+        <div className="animate-float-slow absolute -bottom-28 left-1/3 h-80 w-80 rounded-full bg-gradient-to-br from-indigo-400/35 to-violet-400/30 blur-3xl" />
+      </div>
+
+      {/* Top Minimal Liquid Glass Brand Bar */}
+      <header className="relative z-10 max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 py-1">
+        <div className="flex items-center gap-2.5 liquid-glass-pill rounded-full px-3.5 py-1.5">
           <img
             src={SCHOOL_INFO.logoUrl}
             alt={SCHOOL_INFO.shortName}
@@ -155,13 +162,13 @@ export const LoginPage: React.FC = () => {
               setEnquiryError("");
               setShowEnquiryModal(true);
             }}
-            className="glass-panel rounded-full px-3.5 py-1.5 font-bold text-blue-900 hover:bg-white/90 transition"
+            className="liquid-glass-pill rounded-full px-3.5 py-1.5 font-bold text-blue-950 hover:bg-white/75 transition"
           >
             Admissions
           </button>
           <a
             href={`tel:${SCHOOL_INFO.phones[0]}`}
-            className="glass-panel rounded-full px-3.5 py-1.5 font-bold text-slate-800 hover:bg-white/90 transition"
+            className="liquid-glass-pill rounded-full px-3.5 py-1.5 font-bold text-slate-800 hover:bg-white/75 transition"
           >
             {SCHOOL_INFO.phones[0]}
           </a>
@@ -169,7 +176,7 @@ export const LoginPage: React.FC = () => {
             href={SCHOOL_INFO.instagramUrl}
             target="_blank"
             rel="noreferrer"
-            className="glass-panel rounded-full px-3.5 py-1.5 font-bold text-pink-700 hover:bg-white/90 transition inline-flex items-center gap-1"
+            className="liquid-glass-pill rounded-full px-3.5 py-1.5 font-bold text-pink-700 hover:bg-white/75 transition inline-flex items-center gap-1"
           >
             <Instagram className="h-3.5 w-3.5" />
             {SCHOOL_INFO.instagramHandle}
@@ -177,15 +184,16 @@ export const LoginPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Split 3D Glass Card */}
-      <div className="relative max-w-5xl w-full mx-auto my-6">
-        {/* Decorative floating 3D glass bubbles */}
-        <div className="pointer-events-none hidden md:block glass-bubble animate-float-slow h-16 w-16 rounded-full absolute -bottom-5 -left-6 z-20" />
-        <div className="pointer-events-none hidden md:block glass-bubble animate-float-slow h-12 w-12 rounded-2xl rotate-12 top-10 -right-5 absolute z-20" />
+      {/* Main Split Liquid Glass Capsule */}
+      <div className="relative z-10 max-w-5xl w-full mx-auto my-6">
+        {/* Refractive Liquid Glass Droplets */}
+        <div className="pointer-events-none hidden md:block liquid-droplet animate-float-slow h-20 w-20 rounded-full -bottom-7 -left-8 absolute z-20" />
+        <div className="pointer-events-none hidden md:block liquid-droplet animate-float-slow h-14 w-14 rounded-[1.4rem] rotate-12 top-8 -right-6 absolute z-20" />
+        <div className="pointer-events-none hidden lg:block liquid-droplet animate-float-slow h-9 w-9 rounded-full -top-4 left-1/2 absolute z-20" />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-[2.2rem] overflow-visible">
-          {/* Left Pastel Mint & Aqua Pearl 3D Showcase */}
-          <div className="lg:col-span-6 glass-mint-sidebar rounded-[2.2rem] lg:rounded-r-none p-7 md:p-10 text-slate-800 flex flex-col justify-between gap-6 z-10">
+        <div className="liquid-glass-shell grid grid-cols-1 lg:grid-cols-12 items-stretch overflow-hidden">
+          {/* Left Deep Aurora Liquid Glass Showcase */}
+          <div className="lg:col-span-6 liquid-glass-left rounded-t-[2.4rem] lg:rounded-tr-none lg:rounded-l-[2.4rem] p-7 md:p-10 text-white flex flex-col justify-between gap-6 z-10">
             <div className="flex flex-col items-center text-center space-y-4">
               {/* Exact School Logo Medallion (unchanged) */}
               <div className="logo-3d-medallion h-28 w-28 rounded-full p-1 overflow-hidden">
@@ -197,10 +205,10 @@ export const LoginPage: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
-                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight text-slate-900">
+                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight text-white drop-shadow-sm">
                   {SCHOOL_INFO.name}
                 </h1>
-                <p className="text-sm font-semibold text-teal-800">
+                <p className="text-sm font-semibold text-cyan-200">
                   {SCHOOL_INFO.tagline}
                 </p>
               </div>
@@ -209,20 +217,20 @@ export const LoginPage: React.FC = () => {
                 href={SCHOOL_INFO.justdialUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/80 border border-white px-4 py-1 text-sm font-extrabold text-slate-900 shadow-xs hover:bg-white transition"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/18 backdrop-blur-md border border-white/40 px-4 py-1 text-sm font-extrabold text-white shadow-md hover:bg-white/28 transition"
               >
                 <span>{SCHOOL_INFO.rating}</span>
-                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                <span className="text-xs font-semibold text-teal-800">Justdial</span>
-                <ExternalLink className="h-3 w-3 text-teal-700" />
+                <Star className="h-4 w-4 fill-amber-300 text-amber-300" />
+                <span className="text-xs font-semibold text-cyan-100">Justdial</span>
+                <ExternalLink className="h-3 w-3 text-cyan-200" />
               </a>
 
               <div className="flex flex-wrap justify-center gap-2 pt-1">
                 {SCHOOL_INFO.programs.map((prog) => (
                   <span
                     key={prog}
-                    className={`rounded-full border px-3.5 py-1 text-xs font-bold backdrop-blur-sm shadow-xs ${
-                      PROGRAM_BADGE_STYLES[prog] || "bg-white/75 border-white text-slate-800"
+                    className={`rounded-full border px-3.5 py-1 text-xs font-bold backdrop-blur-md shadow-xs ${
+                      PROGRAM_BADGE_STYLES[prog] || "bg-white/20 border-white/40 text-white"
                     }`}
                   >
                     {prog}
@@ -232,8 +240,8 @@ export const LoginPage: React.FC = () => {
             </div>
 
             <div className="space-y-4 text-center">
-              <p className="flex items-center justify-center gap-1.5 text-xs text-slate-700 font-medium">
-                <MapPin className="h-4 w-4 text-teal-700 shrink-0" />
+              <p className="flex items-center justify-center gap-1.5 text-xs text-slate-100/90 font-medium">
+                <MapPin className="h-4 w-4 text-cyan-300 shrink-0" />
                 <span>{SCHOOL_INFO.address}</span>
               </p>
 
@@ -244,38 +252,41 @@ export const LoginPage: React.FC = () => {
                   setEnquiryError("");
                   setShowEnquiryModal(true);
                 }}
-                className="glass-mint-active w-full inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold transition hover:brightness-105"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-400/90 via-sky-400/90 to-blue-500/90 border border-white/50 px-5 py-3 text-sm font-extrabold text-white shadow-[0_14px_30px_-8px_rgba(34,211,238,0.55),inset_0_1.5px_1px_rgba(255,255,255,0.75)] transition hover:brightness-110"
               >
                 <CalendarHeart className="h-4 w-4 text-white" />
                 Book a Campus Visit
                 <ArrowRight className="h-4 w-4" />
               </button>
 
-              <div className="flex flex-wrap justify-center gap-2 text-[11px] text-teal-900 font-semibold">
+              <div className="flex flex-wrap justify-center gap-2 text-[11px] text-white font-semibold">
                 {SCHOOL_INFO.phones.map((ph) => (
                   <a
                     key={ph}
                     href={`tel:${ph}`}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/75 border border-white px-3 py-1 hover:bg-white shadow-xs"
+                    className="inline-flex items-center gap-1 rounded-full bg-white/15 backdrop-blur-md border border-white/35 px-3 py-1 hover:bg-white/25 transition"
                   >
-                    <Phone className="h-3 w-3 text-teal-600" /> +91 {ph}
+                    <Phone className="h-3 w-3 text-cyan-200" /> +91 {ph}
                   </a>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* Right Frosted-White 3D Login Form */}
-          <div className="lg:col-span-6 glass-panel rounded-[2.2rem] lg:rounded-l-none p-7 md:p-10 flex flex-col justify-center">
+          {/* Right Crystal Liquid Glass Login Form */}
+          <div className="lg:col-span-6 liquid-glass-right rounded-b-[2.4rem] lg:rounded-bl-none lg:rounded-r-[2.4rem] p-7 md:p-10 flex flex-col justify-center">
             <div className="text-center mb-6">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 border border-white px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-blue-800 shadow-xs mb-2">
+                Edu Vedha Campus Portal
+              </span>
               <h2 className="text-2xl font-extrabold text-slate-900">Welcome Back</h2>
               <p className="text-xs text-slate-600 mt-1">
                 Please enter your details to sign in
               </p>
             </div>
 
-            {/* Segmented Role Tabs */}
-            <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-slate-900/5 border border-white/80 mb-6">
+            {/* Liquid Segmented Role Tabs */}
+            <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-white/45 backdrop-blur-md border border-white/80 shadow-inner mb-6">
               {ROLE_TABS.map((tab) => {
                 const active = selectedRole === tab.role;
                 return (
@@ -286,7 +297,7 @@ export const LoginPage: React.FC = () => {
                     className={`rounded-xl py-2 text-xs font-bold transition-all ${
                       active
                         ? "glass-btn-primary"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+                        : "text-slate-700 hover:text-slate-900 hover:bg-white/65"
                     }`}
                   >
                     {tab.label}
@@ -297,40 +308,40 @@ export const LoginPage: React.FC = () => {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold text-slate-800 mb-1.5">
                   Email Address
                 </label>
                 <div className="relative">
-                  <Mail className="h-4 w-4 text-sky-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Mail className="h-4 w-4 text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="glass-input w-full rounded-2xl pl-10 pr-4 py-2.5 text-sm text-slate-900"
+                    className="liquid-glass-input w-full rounded-2xl pl-10 pr-4 py-2.5 text-sm text-slate-900"
                     placeholder={activePreset.email}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold text-slate-800 mb-1.5">
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="h-4 w-4 text-sky-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Lock className="h-4 w-4 text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type={showPassword ? "text" : "password"}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="glass-input w-full rounded-2xl pl-10 pr-10 py-2.5 text-sm text-slate-900"
+                    className="liquid-glass-input w-full rounded-2xl pl-10 pr-10 py-2.5 text-sm text-slate-900"
                     placeholder="Enter your password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
                     aria-label="Toggle password visibility"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -353,8 +364,8 @@ export const LoginPage: React.FC = () => {
               </button>
             </form>
 
-            <div className="mt-5 pt-4 border-t border-white/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-slate-600">
+            <div className="mt-5 pt-4 border-t border-white/75 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-700 font-medium">
                 Quick {activePreset.label} sign in ({activePreset.person}):
               </span>
               <button
@@ -370,7 +381,7 @@ export const LoginPage: React.FC = () => {
         </div>
       </div>
 
-      <footer className="max-w-5xl w-full mx-auto text-center text-[11px] text-slate-700 font-medium py-1">
+      <footer className="relative z-10 max-w-5xl w-full mx-auto text-center text-[11px] text-slate-700 font-semibold py-1">
         © {new Date().getFullYear()} {SCHOOL_INFO.name} · {SCHOOL_INFO.shortAddress}
       </footer>
 
