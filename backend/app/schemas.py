@@ -2,8 +2,43 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+import re
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+PASSWORD_RULE_MESSAGE = (
+    "Password must be at least 8 characters and include at least one letter, "
+    "one digit (0-9), and one special character (e.g. @, #, $, %, &)."
+)
+
+
+def _validate_strong_password(value: str) -> str:
+    if len(value) < 8:
+        raise ValueError(PASSWORD_RULE_MESSAGE)
+    if not re.search(r"[A-Za-z]", value):
+        raise ValueError(PASSWORD_RULE_MESSAGE)
+    if not re.search(r"[0-9]", value):
+        raise ValueError(PASSWORD_RULE_MESSAGE)
+    if not re.search(r"[^A-Za-z0-9\s]", value):
+        raise ValueError(PASSWORD_RULE_MESSAGE)
+    return value
+
+
+def _validate_alpha_pickup(value: str) -> str:
+    cleaned = " ".join(value.strip().split())
+    if not cleaned or not re.fullmatch(r"[A-Za-z ]+", cleaned):
+        raise ValueError(
+            "Authorized Pickup must contain only alphabetic characters and spaces (e.g. Mother, Father, Brother, Sister)."
+        )
+    return cleaned
+
+
+def _validate_ten_digit_phone(value: str) -> str:
+    cleaned = value.strip()
+    if not re.fullmatch(r"\d{10}", cleaned):
+        raise ValueError("Phone number must contain exactly 10 digits (numbers only).")
+    return cleaned
 
 
 UserRole = Literal["ADMIN", "TEACHER", "PARENT"]
@@ -37,7 +72,12 @@ class ChangePasswordRequest(BaseModel):
     """Authenticated user password change payload."""
 
     current_password: str = Field(min_length=1)
-    new_password: str = Field(min_length=6, max_length=100)
+    new_password: str = Field(min_length=8, max_length=100)
+
+    @field_validator("new_password")
+    @classmethod
+    def check_new_password(cls, value: str) -> str:
+        return _validate_strong_password(value)
 
 
 class UserBase(BaseModel):
@@ -48,7 +88,12 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    password: str = Field(min_length=6, max_length=100)
+    password: str = Field(min_length=8, max_length=100)
+
+    @field_validator("password")
+    @classmethod
+    def check_password(cls, value: str) -> str:
+        return _validate_strong_password(value)
 
 
 class UserUpdate(BaseModel):
@@ -106,7 +151,15 @@ class ChildBase(BaseModel):
 
 
 class ChildCreate(ChildBase):
-    pass
+    @field_validator("emergency_contact_phone")
+    @classmethod
+    def check_phone(cls, value: str) -> str:
+        return _validate_ten_digit_phone(value)
+
+    @field_validator("authorized_pickup_persons")
+    @classmethod
+    def check_pickup(cls, value: str) -> str:
+        return _validate_alpha_pickup(value)
 
 
 class ChildUpdate(BaseModel):
@@ -120,6 +173,20 @@ class ChildUpdate(BaseModel):
     authorized_pickup_persons: str | None = None
     classroom_id: int | None = None
     status: str | None = None
+
+    @field_validator("emergency_contact_phone")
+    @classmethod
+    def check_phone(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        return _validate_ten_digit_phone(value)
+
+    @field_validator("authorized_pickup_persons")
+    @classmethod
+    def check_pickup(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        return _validate_alpha_pickup(value)
 
 
 class ChildOut(ChildBase):
@@ -264,7 +331,7 @@ class AnnouncementOut(AnnouncementCreate):
 
 
 class LeaveRequestCreate(BaseModel):
-    child_id: int
+    child_id: int | None = None
     start_date: date
     end_date: date
     reason: str = Field(min_length=3)
@@ -276,6 +343,9 @@ class LeaveStatusUpdate(BaseModel):
 
 class LeaveRequestOut(LeaveRequestCreate):
     id: int
+    user_id: int | None = None
+    requester_role: str = "PARENT"
+    requester_name: str = ""
     child_name: str = ""
     classroom_name: str = ""
     status: LeaveStatus
@@ -323,7 +393,12 @@ class AdmissionEnquiryConvert(BaseModel):
     emergency_contact_phone: str = Field(min_length=5, max_length=30)
     authorized_pickup_persons: str = Field(min_length=2, max_length=255)
     allergies: str = "None"
-    default_password: str = Field(default="Password123!", min_length=6, max_length=100)
+    default_password: str = Field(default="Password123!", min_length=8, max_length=100)
+
+    @field_validator("default_password")
+    @classmethod
+    def check_default_password(cls, value: str) -> str:
+        return _validate_strong_password(value)
 
 
 class AdmissionEnquiryOut(AdmissionEnquiryCreate):

@@ -176,12 +176,14 @@ class Announcement(Base):
 
 
 class LeaveRequest(Base):
-    """Parent-submitted student absence/leave request."""
+    """Teacher or parent-submitted absence/leave request."""
 
     __tablename__ = "leave_requests"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    child_id: Mapped[int] = mapped_column(ForeignKey("children.id"), nullable=False, index=True)
+    child_id: Mapped[int | None] = mapped_column(ForeignKey("children.id"), nullable=True, index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    requester_role: Mapped[str] = mapped_column(String(20), nullable=False, default="PARENT")
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
@@ -189,7 +191,7 @@ class LeaveRequest(Base):
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
-    child: Mapped["Child"] = relationship("Child", back_populates="leave_requests")
+    child: Mapped["Child | None"] = relationship("Child", back_populates="leave_requests")
 
 
 class AdmissionEnquiry(Base):

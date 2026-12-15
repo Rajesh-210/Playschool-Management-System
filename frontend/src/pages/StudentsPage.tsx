@@ -12,10 +12,16 @@ import {
   X,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import type { NavTab } from "../components/Layout";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type { Child, Classroom, User } from "../types";
+import { validateAlphaPickup, validateTenDigitPhone } from "../utils/validation";
+
+interface StudentsPageProps {
+  onNavigate?: (tab: NavTab) => void;
+}
 
 const AVATAR_GRADIENTS = [
   "from-sky-400 to-blue-600",
@@ -24,7 +30,7 @@ const AVATAR_GRADIENTS = [
   "from-amber-400 to-orange-500",
 ];
 
-export const StudentsPage: React.FC = () => {
+export const StudentsPage: React.FC<StudentsPageProps> = ({ onNavigate }) => {
   const { user } = useAuth();
   const [children, setChildren] = useState<Child[]>([]);
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
@@ -34,6 +40,8 @@ export const StudentsPage: React.FC = () => {
   const [roomFilter, setRoomFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ACTIVE");
   const [confirmDelete, setConfirmDelete] = useState<Child | null>(null);
+  const [registeredStudent, setRegisteredStudent] = useState<{ id: number; name: string } | null>(null);
+  const [proceedToFeeChecked, setProceedToFeeChecked] = useState(false);
   const [error, setError] = useState("");
 
   const [form, setForm] = useState({
@@ -77,11 +85,30 @@ export const StudentsPage: React.FC = () => {
   const handleAdmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    const phoneErr = validateTenDigitPhone(form.emergency_contact_phone);
+    if (phoneErr) {
+      setError(phoneErr);
+      return;
+    }
+    const pickupErr = validateAlphaPickup(form.authorized_pickup_persons);
+    if (pickupErr) {
+      setError(pickupErr);
+      return;
+    }
     try {
-      await apiRequest<Child>("/children", {
+      const created = await apiRequest<Child>("/children", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          emergency_contact_phone: form.emergency_contact_phone.trim(),
+          authorized_pickup_persons: form.authorized_pickup_persons.trim(),
+        }),
       });
+      setRegisteredStudent({
+        id: created.id,
+        name: `${created.first_name} ${created.last_name}`,
+      });
+      setProceedToFeeChecked(false);
       setShowForm(false);
       setForm((prev) => ({
         ...prev,
@@ -208,6 +235,33 @@ export const StudentsPage: React.FC = () => {
         </div>
       )}
 
+      {registeredStudent && (
+        <div className="glass-panel rounded-3xl p-4 border-emerald-300 bg-emerald-50/90 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-extrabold text-emerald-950">
+              Student Registration Saved: {registeredStudent.name}
+            </p>
+            <p className="text-xs text-emerald-800">
+              Select the option below to proceed directly to Fee Ledger for joining-day billing.
+            </p>
+          </div>
+          <label className="inline-flex items-center gap-2.5 rounded-2xl bg-white border border-emerald-300 px-4 py-2 text-xs sm:text-sm font-extrabold text-blue-900 shadow-xs cursor-pointer hover:bg-blue-50 transition">
+            <input
+              type="checkbox"
+              checked={proceedToFeeChecked}
+              onChange={(e) => {
+                setProceedToFeeChecked(e.target.checked);
+                if (e.target.checked && onNavigate) {
+                  onNavigate("fees");
+                }
+              }}
+              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            />
+            Proceed to Fee Payment
+          </label>
+        </div>
+      )}
+
       {showForm && user?.role === "ADMIN" && (
         <form onSubmit={handleAdmit} className="glass-panel rounded-3xl p-6 space-y-4">
           <h3 className="font-extrabold text-slate-900">New Student Admission</h3>
@@ -282,20 +336,55 @@ export const StudentsPage: React.FC = () => {
               onChange={(e) => setForm({ ...form, emergency_contact_name: e.target.value })}
               className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             />
-            <input
-              required
-              placeholder="Emergency Contact Phone"
-              value={form.emergency_contact_phone}
-              onChange={(e) => setForm({ ...form, emergency_contact_phone: e.target.value })}
-              className="glass-input rounded-2xl px-3.5 py-2 text-sm"
-            />
-            <input
-              required
-              placeholder="Authorized Pickup Persons"
-              value={form.authorized_pickup_persons}
-              onChange={(e) => setForm({ ...form, authorized_pickup_persons: e.target.value })}
-              className="md:col-span-2 glass-input rounded-2xl px-3.5 py-2 text-sm"
-            />
+            <div>
+              <input
+                required
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                pattern="\d{10}"
+                placeholder="Emergency Contact Phone (10 digits)"
+                value={form.emergency_contact_phone}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    emergency_contact_phone: e.target.value.replace(/\D/g, "").slice(0, 10),
+                  })
+                }
+                className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+              />
+              <p className="text-[11px] font-semibold text-slate-500 mt-1 px-1">
+                Exactly 10 digits required ({form.emergency_contact_phone.length}/10)
+              </p>
+            </div>
+            <div className="md:col-span-2 space-y-1.5">
+              <input
+                required
+                pattern="[A-Za-z ]+"
+                placeholder="Authorized Pickup Relationship (e.g. Mother, Father, Brother, Sister)"
+                value={form.authorized_pickup_persons}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    authorized_pickup_persons: e.target.value.replace(/[^A-Za-z ]/g, ""),
+                  })
+                }
+                className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
+              />
+              <div className="flex flex-wrap items-center gap-1.5 px-1">
+                <span className="text-[11px] font-semibold text-slate-500">Quick fill (alphabets only):</span>
+                {["Mother", "Father", "Brother", "Sister"].map((rel) => (
+                  <button
+                    key={rel}
+                    type="button"
+                    onClick={() => setForm({ ...form, authorized_pickup_persons: rel })}
+                    className="rounded-full bg-white/80 border border-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-800 hover:bg-blue-50 transition"
+                  >
+                    {rel}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
           <button
             type="submit"

@@ -57,7 +57,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0004_feedback_holidays_att"
+        assert version_row[0] == "0005_teacher_student_leaves"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -349,6 +349,125 @@ def test_feedback_teacher_attendance_holidays_and_fee_reminders(client: TestClie
     )
     assert dispatch_res.status_code == 200
     assert dispatch_res.json()["dispatched_count"] >= 1
+
+    # 5. Teacher & Student Leave RBAC (ADMIN cannot submit; TEACHER/PARENT see only own; ADMIN-only Approve/Reject)
+    admin_leave_forbidden = client.post(
+        "/api/v1/leaves",
+        headers=admin_headers,
+        json={"start_date": "2026-12-26", "end_date": "2026-12-27", "reason": "Admin leave check"},
+    )
+    assert admin_leave_forbidden.status_code == 403
+
+    teacher_leave = client.post(
+        "/api/v1/leaves",
+        headers=teacher_headers,
+        json={"start_date": "2026-12-28", "end_date": "2026-12-29", "reason": "Personal family function"},
+    )
+    assert teacher_leave.status_code == 201
+    t_leave_id = teacher_leave.json()["id"]
+    assert teacher_leave.json()["requester_role"] == "TEACHER"
+
+    # Teacher cannot approve/reject own or student leaves
+    teacher_approve_forbidden = client.patch(
+        f"/api/v1/leaves/{t_leave_id}/status",
+        headers=teacher_headers,
+        json={"status": "APPROVED"},
+    )
+    assert teacher_approve_forbidden.status_code == 403
+
+    # Parent cannot see teacher's leave
+    parent_leaves = client.get("/api/v1/leaves", headers=parent_headers)
+    assert parent_leaves.status_code == 200
+    assert all(item["id"] != t_leave_id for item in parent_leaves.json())
+
+    # Admin sees all leaves and approves teacher leave; teacher immediately sees APPROVED
+    admin_leaves = client.get("/api/v1/leaves", headers=admin_headers)
+    assert admin_leaves.status_code == 200
+    assert any(item["id"] == t_leave_id for item in admin_leaves.json())
+
+    approved_t = client.patch(
+        f"/api/v1/leaves/{t_leave_id}/status",
+        headers=admin_headers,
+        json={"status": "APPROVED"},
+    )
+    assert approved_t.status_code == 200
+    teacher_leaves_after = client.get("/api/v1/leaves", headers=teacher_headers)
+    assert any(item["id"] == t_leave_id and item["status"] == "APPROVED" for item in teacher_leaves_after.json())
+
+    # 6. Students & Safety strict validation (Authorized Pickup alphabets only + exact 10-digit phone)
+    bad_pickup = client.post(
+        "/api/v1/children",
+        headers=admin_headers,
+        json={
+            "first_name": "Kiran",
+            "last_name": "Rao",
+            "date_of_birth": "2023-05-10",
+            "gender": "Male",
+            "emergency_contact_name": "Suresh Rao",
+            "emergency_contact_phone": "9876543210",
+            "authorized_pickup_persons": "8562356",
+            "parent_id": 4,
+            "classroom_id": 1,
+        },
+    )
+    assert bad_pickup.status_code == 422
+
+    bad_phone = client.post(
+        "/api/v1/children",
+        headers=admin_headers,
+        json={
+            "first_name": "Kiran",
+            "last_name": "Rao",
+            "date_of_birth": "2023-05-10",
+            "gender": "Male",
+            "emergency_contact_name": "Suresh Rao",
+            "emergency_contact_phone": "985623",
+            "authorized_pickup_persons": "Mother",
+            "parent_id": 4,
+            "classroom_id": 1,
+        },
+    )
+    assert bad_phone.status_code == 422
+
+    valid_child = client.post(
+        "/api/v1/children",
+        headers=admin_headers,
+        json={
+            "first_name": "Kiran",
+            "last_name": "Rao",
+            "date_of_birth": "2023-05-10",
+            "gender": "Male",
+            "emergency_contact_name": "Suresh Rao",
+            "emergency_contact_phone": "9876543210",
+            "authorized_pickup_persons": "Mother",
+            "parent_id": 4,
+            "classroom_id": 1,
+        },
+    )
+    assert valid_child.status_code == 201
+    assert valid_child.json()["authorized_pickup_persons"] == "Mother"
+
+    # 7. Password validation criteria (min 8 chars, letter, digit, special char)
+    for weak_pw in ["Short1!", "NoDigitsHere!", "NoSpecial123", "12345678!"]:
+        weak_user = client.post(
+            "/api/v1/users",
+            headers=admin_headers,
+            json={
+                "full_name": "Weak Test",
+                "email": "weak@example.com",
+                "phone": "9876543210",
+                "role": "PARENT",
+                "password": weak_pw,
+            },
+        )
+        assert weak_user.status_code == 422
+
+        weak_cpw = client.post(
+            "/api/v1/auth/change-password",
+            headers=teacher_headers,
+            json={"current_password": "Password123!", "new_password": weak_pw},
+        )
+        assert weak_cpw.status_code == 422
 
 
 def test_public_enquiry_conversion_and_user_management(client: TestClient):

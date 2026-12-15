@@ -2,9 +2,11 @@ import React, { useEffect, useState } from "react";
 import { Plus, Shield, UserCheck, UserX } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { PasswordCriteriaBox } from "../components/PasswordCriteriaBox";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type { User, UserRole } from "../types";
+import { validatePassword, validateTenDigitPhone } from "../utils/validation";
 
 export const UsersPage: React.FC = () => {
   const { user: currentUser } = useAuth();
@@ -15,7 +17,7 @@ export const UsersPage: React.FC = () => {
   const [form, setForm] = useState({
     full_name: "",
     email: "",
-    phone: "+91-",
+    phone: "",
     role: "TEACHER" as UserRole,
     password: "Password123!",
   });
@@ -32,16 +34,29 @@ export const UsersPage: React.FC = () => {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    const phoneErr = validateTenDigitPhone(form.phone);
+    if (phoneErr) {
+      setError(phoneErr);
+      return;
+    }
+    const pwErr = validatePassword(form.password);
+    if (pwErr) {
+      setError(pwErr);
+      return;
+    }
     try {
       await apiRequest<User>("/users", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          phone: form.phone.trim(),
+        }),
       });
       setShowForm(false);
       setForm({
         full_name: "",
         email: "",
-        phone: "+91-",
+        phone: "",
         role: "TEACHER",
         password: "Password123!",
       });
@@ -134,9 +149,15 @@ export const UsersPage: React.FC = () => {
             />
             <input
               required
-              placeholder="Phone"
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              pattern="\d{10}"
+              placeholder="10-digit Phone"
               value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })
+              }
               className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             />
             <select
@@ -150,13 +171,14 @@ export const UsersPage: React.FC = () => {
             </select>
             <input
               required
-              minLength={6}
+              minLength={8}
               placeholder="Initial Password"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               className="glass-input rounded-2xl px-3.5 py-2 text-sm"
             />
           </div>
+          <PasswordCriteriaBox password={form.password} />
           <button type="submit" className="glass-btn-primary rounded-2xl px-5 py-2 text-sm font-bold">
             Create Account
           </button>

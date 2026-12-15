@@ -1026,11 +1026,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               )}
             </div>
 
-            {/* Pending Leaves with Quick Approve/Reject */}
+            {/* Leave Requests Status & Approvals */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                  Pending Leave Approvals ({pendingLeaves.length})
+                  {user?.role === "ADMIN"
+                    ? `Pending Leave Approvals (${pendingLeaves.length})`
+                    : `My Leave Requests (${leaves.length})`}
                 </p>
                 <button
                   type="button"
@@ -1040,14 +1042,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                   All Leaves →
                 </button>
               </div>
-              {pendingLeaves.length > 0 ? (
+              {(user?.role === "ADMIN" ? pendingLeaves : leaves).length > 0 ? (
                 <div className="space-y-2.5">
-                  {pendingLeaves.slice(0, 3).map((lv) => (
+                  {(user?.role === "ADMIN" ? pendingLeaves : leaves).slice(0, 3).map((lv) => (
                     <div key={lv.id} className="glass-subcard rounded-2xl p-3 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="text-xs font-extrabold text-slate-900">
-                            {lv.child_name} <span className="text-slate-500">({lv.classroom_name})</span>
+                            {lv.child_name}{" "}
+                            {lv.classroom_name && (
+                              <span className="text-slate-500">({lv.classroom_name})</span>
+                            )}
                           </p>
                           <p className="text-[11px] text-slate-600 mt-0.5">
                             {lv.start_date} → {lv.end_date} · {lv.reason}
@@ -1055,7 +1060,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                         </div>
                         <StatusBadge value={lv.status} />
                       </div>
-                      {user?.role !== "PARENT" && (
+                      {user?.role === "ADMIN" && lv.status === "PENDING" && (
                         <div className="flex gap-2">
                           <button
                             type="button"
@@ -1081,7 +1086,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
               ) : (
                 <div className="glass-subcard rounded-2xl p-3 flex items-center gap-2 text-xs font-semibold text-slate-500">
                   <CalendarOff className="h-4 w-4 text-slate-400" />
-                  Zero pending leave requests
+                  {user?.role === "ADMIN" ? "Zero pending leave requests" : "No leave requests submitted"}
                 </div>
               )}
             </div>

@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
@@ -58,7 +58,14 @@ def get_dashboard_stats(
     leave_scope = [LeaveRequest.status == "PENDING"]
     if current_user.role == "PARENT":
         inv_scope.append(FeeInvoice.child_id.in_(child_ids) if child_ids else FeeInvoice.child_id == -1)
-        leave_scope.append(LeaveRequest.child_id.in_(child_ids) if child_ids else LeaveRequest.child_id == -1)
+        leave_scope.append(
+            or_(
+                LeaveRequest.user_id == current_user.id,
+                LeaveRequest.child_id.in_(child_ids) if child_ids else LeaveRequest.child_id == -1,
+            )
+        )
+    elif current_user.role == "TEACHER":
+        leave_scope.append(LeaveRequest.user_id == current_user.id)
 
     invoices = db.scalars(select(FeeInvoice).where(*inv_scope)).all()
     pending_fees = sum(float(inv.total_amount) for inv in invoices if inv.status in {"PENDING", "OVERDUE"})

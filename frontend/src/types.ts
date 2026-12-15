@@ -121,7 +121,10 @@ export interface Announcement {
 
 export interface LeaveRequest {
   id: number;
-  child_id: number;
+  child_id: number | null;
+  user_id?: number | null;
+  requester_role?: string;
+  requester_name?: string;
   start_date: string;
   end_date: string;
   reason: string;

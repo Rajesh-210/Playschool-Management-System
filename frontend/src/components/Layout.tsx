@@ -23,6 +23,8 @@ import {
 import { apiRequest } from "../api/client";
 import { SCHOOL_INFO } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
+import { validatePassword } from "../utils/validation";
+import { PasswordCriteriaBox } from "./PasswordCriteriaBox";
 import { StatusBadge } from "./StatusBadge";
 
 export type NavTab =
@@ -78,6 +80,11 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
     e.preventDefault();
     setPwError("");
     setPwMessage("");
+    const pwErr = validatePassword(pwForm.new_password);
+    if (pwErr) {
+      setPwError(pwErr);
+      return;
+    }
     try {
       const res = await apiRequest<{ message: string }>("/auth/change-password", {
         method: "POST",
@@ -277,12 +284,13 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
             <input
               type="password"
               required
-              minLength={6}
-              placeholder="New Password (min 6 chars)"
+              minLength={8}
+              placeholder="New Password"
               value={pwForm.new_password}
               onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
               className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
             />
+            <PasswordCriteriaBox password={pwForm.new_password} compact />
             <div className="flex justify-end gap-2">
               <button
                 type="button"

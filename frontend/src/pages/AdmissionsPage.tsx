@@ -2,9 +2,11 @@ import React, { useEffect, useState } from "react";
 import { Calendar, Mail, Phone, Sparkles, UserCheck, UserPlus, X } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { PasswordCriteriaBox } from "../components/PasswordCriteriaBox";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type { AdmissionEnquiry, Classroom, EnquiryStatus } from "../types";
+import { validatePassword } from "../utils/validation";
 
 export const AdmissionsPage: React.FC = () => {
   const { user } = useAuth();
@@ -64,6 +66,11 @@ export const AdmissionsPage: React.FC = () => {
     e.preventDefault();
     if (!converting) return;
     setError("");
+    const pwErr = validatePassword(convertForm.default_password);
+    if (pwErr) {
+      setError(pwErr);
+      return;
+    }
     try {
       await apiRequest(`/enquiries/${converting.id}/convert`, {
         method: "POST",
@@ -259,13 +266,16 @@ export const AdmissionsPage: React.FC = () => {
                 </label>
                 <input
                   required
-                  minLength={6}
+                  minLength={8}
                   value={convertForm.default_password}
                   onChange={(e) =>
                     setConvertForm({ ...convertForm, default_password: e.target.value })
                   }
                   className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
                 />
+                <div className="mt-2">
+                  <PasswordCriteriaBox password={convertForm.default_password} compact />
+                </div>
               </div>
             </div>
 

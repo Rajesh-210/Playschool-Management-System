@@ -14,9 +14,11 @@ import {
   X,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { PasswordCriteriaBox } from "../components/PasswordCriteriaBox";
 import { SCHOOL_INFO, STANDARD_CATALOG } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
 import type { UserRole } from "../types";
+import { validatePassword } from "../utils/validation";
 
 const ROLE_TABS: {
   role: UserRole;
@@ -84,6 +86,11 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    const pwErr = validatePassword(password);
+    if (pwErr) {
+      setError(pwErr);
+      return;
+    }
     setSubmitting(true);
     try {
       await login(email, password);
@@ -347,6 +354,11 @@ export const LoginPage: React.FC = () => {
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                {password.length > 0 && (
+                  <div className="mt-2">
+                    <PasswordCriteriaBox password={password} compact />
+                  </div>
+                )}
               </div>
 
               {error && (
