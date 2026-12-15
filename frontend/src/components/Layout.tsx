@@ -4,6 +4,7 @@ import {
   BookOpenCheck,
   Building2,
   CalendarCheck2,
+  CalendarDays,
   ClipboardCheck,
   ExternalLink,
   IndianRupee,
@@ -13,6 +14,7 @@ import {
   LogOut,
   MapPin,
   Megaphone,
+  MessageSquareHeart,
   Phone,
   Star,
   Users,
@@ -31,6 +33,8 @@ export type NavTab =
   | "daily_logs"
   | "fees"
   | "notices"
+  | "feedback"
+  | "calendar"
   | "admissions"
   | "users";
 
@@ -54,6 +58,8 @@ const NAV_ITEMS: {
   { id: "daily_logs", label: "Parent Diary", icon: BookOpenCheck },
   { id: "fees", label: "Fee Ledger", icon: IndianRupee },
   { id: "notices", label: "Notices & Leaves", icon: Megaphone },
+  { id: "feedback", label: "Parent Concerns", icon: MessageSquareHeart },
+  { id: "calendar", label: "Holidays & Calendar", icon: CalendarDays },
   { id: "users", label: "Staff & Parents", icon: Users, roles: ["ADMIN", "TEACHER"] },
 ];
 

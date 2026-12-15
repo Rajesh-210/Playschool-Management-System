@@ -143,6 +143,10 @@ export interface DashboardStats {
   pending_leave_requests: number;
   total_announcements: number;
   new_enquiries: number;
+  open_feedback_count?: number;
+  upcoming_fee_reminders?: number;
+  teachers_present_today?: number;
+  total_teachers?: number;
 }
 
 export type EnquiryStatus = "NEW" | "CONTACTED" | "VISITED" | "ENROLLED" | "CLOSED";
@@ -159,4 +163,80 @@ export interface AdmissionEnquiry {
   notes: string;
   status: EnquiryStatus;
   created_at: string;
+}
+
+export type FeedbackStatus = "OPEN" | "IN_REVIEW" | "RESOLVED";
+
+export interface ParentFeedback {
+  id: number;
+  child_id: number | null;
+  child_name: string;
+  classroom_name: string;
+  parent_id: number;
+  parent_name: string;
+  parent_phone: string;
+  category: string;
+  subject: string;
+  message: string;
+  status: FeedbackStatus;
+  staff_response: string;
+  responder_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type TeacherAttendanceStatus = "PRESENT" | "LATE" | "HALF_DAY" | "ABSENT";
+
+export interface TeacherAttendanceRecord {
+  id: number;
+  teacher_id: number;
+  teacher_name: string;
+  teacher_email: string;
+  teacher_phone: string;
+  attendance_date: string;
+  status: TeacherAttendanceStatus;
+  check_in_time: string;
+  check_out_time: string;
+  remarks: string;
+}
+
+export type HolidayCategory = "National" | "Festival" | "School Event" | "Vacation";
+
+export interface Holiday {
+  id: number;
+  title: string;
+  holiday_date: string;
+  end_date: string | null;
+  category: HolidayCategory;
+  description: string;
+  created_at: string;
+}
+
+export type ReminderUrgency = "DUE_SOON" | "DUE_TODAY" | "OVERDUE";
+
+export interface FeeReminder {
+  invoice_id: number;
+  invoice_number: string;
+  child_id: number;
+  child_name: string;
+  classroom_name: string;
+  parent_id: number;
+  parent_name: string;
+  parent_email: string;
+  parent_phone: string;
+  billing_month: string;
+  total_amount: number;
+  due_date: string;
+  days_until_due: number;
+  urgency: ReminderUrgency;
+  message: string;
+  notified_at: string | null;
+}
+
+export interface FeeReminderDispatchResult {
+  as_of_date: string;
+  days_before: number;
+  dispatched_count: number;
+  email_sent_count: number;
+  reminders: FeeReminder[];
 }

@@ -2,12 +2,15 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
+  BellRing,
   BookOpenCheck,
   CalendarCheck2,
+  CalendarDays,
   CalendarOff,
   Check,
   IndianRupee,
   Megaphone,
+  MessageSquareHeart,
   Moon,
   Plus,
   ShieldCheck,
@@ -32,7 +35,10 @@ import type {
   DailyLog,
   DashboardStats,
   FeeInvoice,
+  FeeReminder,
+  Holiday,
   LeaveRequest,
+  ParentFeedback,
 } from "../types";
 
 interface DashboardPageProps {
@@ -175,6 +181,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [reminders, setReminders] = useState<FeeReminder[]>([]);
+  const [feedbackItems, setFeedbackItems] = useState<ParentFeedback[]>([]);
+  const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [feeChartMode, setFeeChartMode] = useState<"standard" | "component">("standard");
   const [loading, setLoading] = useState(true);
   const [leaveUpdatingId, setLeaveUpdatingId] = useState<number | null>(null);
@@ -182,7 +191,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const loadDashboard = async () => {
     try {
       const isStaff = user?.role === "ADMIN" || user?.role === "TEACHER";
-      const [s, c, r, f, l, a, lv, att, enq] = await Promise.all([
+      const [s, c, r, f, l, a, lv, att, rem, fb, hol, enq] = await Promise.all([
         apiRequest<DashboardStats>("/dashboard/stats"),
         apiRequest<Child[]>("/children"),
         apiRequest<Classroom[]>("/classrooms"),
@@ -191,6 +200,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         apiRequest<Announcement[]>("/announcements"),
         apiRequest<LeaveRequest[]>("/leaves"),
         apiRequest<AttendanceRecord[]>("/attendance"),
+        apiRequest<FeeReminder[]>("/fees/reminders?days_before=3"),
+        apiRequest<ParentFeedback[]>("/feedback"),
+        apiRequest<Holiday[]>("/holidays"),
         isStaff ? apiRequest<AdmissionEnquiry[]>("/enquiries") : Promise.resolve([]),
       ]);
       setStats(s);
@@ -201,6 +213,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       setAnnouncements(a);
       setLeaves(lv);
       setAttendance(att);
+      setReminders(rem);
+      setFeedbackItems(fb);
+      setHolidays(hol);
       setEnquiries(enq);
     } finally {
       setLoading(false);
@@ -766,6 +781,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                   <span>Late Arrivals · Absent</span>
                   <span>{stats.late_today} Late · {stats.absent_today} Absent</span>
                 </div>
+                {user?.role !== "PARENT" && (
+                  <div className="rounded-xl bg-sky-50 border border-sky-200/80 px-3 py-2 flex items-center justify-between text-xs font-bold text-sky-900">
+                    <span>Teachers Present Today</span>
+                    <span>
+                      {stats.teachers_present_today ?? 0} / {stats.total_teachers ?? 0}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -845,6 +868,128 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                 LIVE
               </span>
+            </div>
+
+            {/* Automated 3-Day Term Fee Reminders */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  3-Day Term Fee Reminders ({reminders.length})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.("fees")}
+                  className="text-[11px] font-bold text-blue-700 hover:underline"
+                >
+                  Fee Ledger →
+                </button>
+              </div>
+              {reminders.length > 0 ? (
+                <div className="space-y-2">
+                  {reminders.slice(0, 3).map((rem) => (
+                    <div
+                      key={rem.invoice_id}
+                      className={`rounded-2xl border p-3 flex items-start gap-2.5 ${
+                        rem.urgency === "OVERDUE"
+                          ? "bg-rose-50/90 border-rose-200"
+                          : "bg-amber-50/90 border-amber-200"
+                      }`}
+                    >
+                      <BellRing className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 truncate">
+                          {rem.child_name} · Due {rem.due_date}
+                        </p>
+                        <p className="text-[11px] font-medium text-slate-700">{rem.message}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="glass-subcard rounded-2xl p-3 flex items-center gap-2 text-xs font-semibold text-slate-500">
+                  <BellRing className="h-4 w-4 text-slate-400" />
+                  No term fees due within 3 days
+                </div>
+              )}
+            </div>
+
+            {/* Parent Feedback & Concerns */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Parent Feedback &amp; Concerns ({feedbackItems.filter((f) => f.status !== "RESOLVED").length})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.("feedback")}
+                  className="text-[11px] font-bold text-blue-700 hover:underline"
+                >
+                  {user?.role === "PARENT" ? "Share / View →" : "Respond →"}
+                </button>
+              </div>
+              {feedbackItems.length > 0 ? (
+                <div className="space-y-2">
+                  {feedbackItems.slice(0, 2).map((fb) => (
+                    <div key={fb.id} className="glass-subcard rounded-2xl p-3 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5 truncate">
+                          <MessageSquareHeart className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                          {fb.subject}
+                        </span>
+                        <StatusBadge value={fb.status} />
+                      </div>
+                      <p className="text-[11px] text-slate-600 line-clamp-2">{fb.message}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="glass-subcard rounded-2xl p-3 text-xs font-semibold text-slate-500">
+                  {user?.role === "PARENT"
+                    ? "Have a suggestion or special care note? Click Share / View →"
+                    : "No parent concerns logged yet"}
+                </div>
+              )}
+            </div>
+
+            {/* Upcoming Holidays */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Upcoming Holidays ({holidays.length})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.("calendar")}
+                  className="text-[11px] font-bold text-blue-700 hover:underline"
+                >
+                  Calendar →
+                </button>
+              </div>
+              {holidays.length > 0 ? (
+                <div className="space-y-2">
+                  {holidays.slice(0, 2).map((hol) => (
+                    <div key={hol.id} className="glass-subcard rounded-2xl p-3 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5 truncate">
+                          <CalendarDays className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                          {hol.title}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {hol.holiday_date}
+                          {hol.end_date ? ` → ${hol.end_date}` : ""}
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 shrink-0">
+                        {hol.category}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="glass-subcard rounded-2xl p-3 text-xs font-semibold text-slate-500">
+                  No holidays scheduled yet
+                </div>
+              )}
             </div>
 
             {/* Safety & Allergy Watch */}

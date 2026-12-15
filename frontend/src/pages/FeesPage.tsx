@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  BellRing,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -8,6 +9,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  Send,
   Sparkles,
   Trash2,
   X,
@@ -17,13 +19,22 @@ import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { SCHOOL_INFO } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
-import type { Child, FeeInvoice, FeeTier } from "../types";
+import type {
+  Child,
+  FeeInvoice,
+  FeeReminder,
+  FeeReminderDispatchResult,
+  FeeTier,
+} from "../types";
 
 export const FeesPage: React.FC = () => {
   const { user } = useAuth();
   const [invoices, setInvoices] = useState<FeeInvoice[]>([]);
   const [children, setChildren] = useState<Child[]>([]);
   const [feeTiers, setFeeTiers] = useState<FeeTier[]>([]);
+  const [reminders, setReminders] = useState<FeeReminder[]>([]);
+  const [reminderDate, setReminderDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dispatchNotice, setDispatchNotice] = useState("");
   const [showStructure, setShowStructure] = useState(true);
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [showCustomForm, setShowCustomForm] = useState(false);
@@ -64,15 +75,17 @@ export const FeesPage: React.FC = () => {
     notes: "",
   });
 
-  const loadData = async () => {
-    const [invList, kids, tiers] = await Promise.all([
+  const loadData = async (checkDate = reminderDate) => {
+    const [invList, kids, tiers, remList] = await Promise.all([
       apiRequest<FeeInvoice[]>("/fees"),
       apiRequest<Child[]>("/children"),
       apiRequest<FeeTier[]>("/fees/structure"),
+      apiRequest<FeeReminder[]>(`/fees/reminders?as_of_date=${checkDate}&days_before=3`),
     ]);
     setInvoices(invList);
     setChildren(kids);
     setFeeTiers(tiers);
+    setReminders(remList);
     if (kids.length > 0) {
       setPlanForm((prev) => (prev.child_id === 0 ? { ...prev, child_id: kids[0].id } : prev));
       setCustomForm((prev) => (prev.child_id === 0 ? { ...prev, child_id: kids[0].id } : prev));
@@ -80,8 +93,26 @@ export const FeesPage: React.FC = () => {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(reminderDate);
+  }, [reminderDate]);
+
+  const handleDispatchReminders = async () => {
+    setError("");
+    setDispatchNotice("");
+    try {
+      const res = await apiRequest<FeeReminderDispatchResult>(
+        `/fees/reminders/dispatch?as_of_date=${reminderDate}&days_before=3`,
+        { method: "POST" }
+      );
+      setReminders(res.reminders);
+      setDispatchNotice(
+        `Synced ${res.dispatched_count} automated 3-day reminder(s) as of ${res.as_of_date}` +
+          (res.email_sent_count > 0 ? ` (${res.email_sent_count} email(s) sent)` : "")
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to dispatch reminders");
+    }
+  };
 
   const handleGeneratePlan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -269,6 +300,81 @@ export const FeesPage: React.FC = () => {
           {error}
         </div>
       )}
+
+      {/* Automated 3-Day Term Fee Reminders */}
+      <div className="no-print glass-panel rounded-3xl p-5 space-y-3 border-amber-200/80">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="icon-3d-badge h-9 w-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shrink-0">
+              <BellRing className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-extrabold text-slate-900 text-sm">
+                Automated Term Fee Reminders (3 Days Before Due Date)
+              </h3>
+              <p className="text-xs text-slate-600">
+                Automatically alerts parents 3 days before a term fee due date (and for overdue balances).
+              </p>
+            </div>
+          </div>
+
+          {user?.role === "ADMIN" && (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="date"
+                value={reminderDate}
+                onChange={(e) => setReminderDate(e.target.value)}
+                title="Reminder evaluation date (preview 3 days before due dates)"
+                className="glass-input rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800"
+              />
+              <button
+                type="button"
+                onClick={handleDispatchReminders}
+                className="glass-btn-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
+              >
+                <Send className="h-3.5 w-3.5" />
+                Sync &amp; Send Reminders ({reminders.length})
+              </button>
+            </div>
+          )}
+        </div>
+
+        {dispatchNotice && (
+          <div className="rounded-2xl bg-emerald-500/15 border border-emerald-300 px-3.5 py-2 text-xs font-bold text-emerald-900">
+            {dispatchNotice}
+          </div>
+        )}
+
+        {reminders.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {reminders.map((rem) => (
+              <div
+                key={rem.invoice_id}
+                className={`rounded-2xl border p-3.5 space-y-1.5 ${
+                  rem.urgency === "OVERDUE"
+                    ? "bg-rose-50/90 border-rose-200"
+                    : "bg-amber-50/90 border-amber-200"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-900">
+                    {rem.child_name} · {rem.invoice_number}
+                  </span>
+                  <StatusBadge value={rem.urgency} />
+                </div>
+                <p className="text-xs font-medium text-slate-800 leading-relaxed">{rem.message}</p>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  Parent: {rem.parent_name} ({rem.parent_email})
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs font-semibold text-slate-500">
+            No pending term fees due within 3 days of {reminderDate}.
+          </p>
+        )}
+      </div>
 
       {/* Tiered Official Fee Structure Reference */}
       {showStructure && feeTiers.length > 0 && (

@@ -1,13 +1,24 @@
 """Role-aware dashboard statistics route."""
 
-from datetime import date
+from datetime import date, timedelta
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.database import get_db
-from app.models import AdmissionEnquiry, Announcement, Attendance, Child, Classroom, FeeInvoice, LeaveRequest, User
+from app.models import (
+    AdmissionEnquiry,
+    Announcement,
+    Attendance,
+    Child,
+    Classroom,
+    FeeInvoice,
+    LeaveRequest,
+    ParentFeedback,
+    TeacherAttendance,
+    User,
+)
 from app.schemas import DashboardStats
 from app.seed import SEED_TODAY
 
@@ -61,6 +72,32 @@ def get_dashboard_stats(
         else 0
     )
 
+    feedback_scope = [ParentFeedback.status != "RESOLVED"]
+    if current_user.role == "PARENT":
+        feedback_scope.append(ParentFeedback.parent_id == current_user.id)
+    open_feedback_count = db.scalar(select(func.count(ParentFeedback.id)).where(*feedback_scope)) or 0
+
+    today = date.today()
+    reminder_cutoff = today + timedelta(days=3)
+    upcoming_fee_reminders = sum(
+        1
+        for inv in invoices
+        if inv.status in {"PENDING", "OVERDUE"} and inv.due_date <= reminder_cutoff
+    )
+
+    total_teachers = (
+        db.scalar(select(func.count(User.id)).where(User.role == "TEACHER", User.is_active.is_(True))) or 0
+    )
+    teachers_present_today = (
+        db.scalar(
+            select(func.count(TeacherAttendance.id)).where(
+                TeacherAttendance.attendance_date == today,
+                TeacherAttendance.status.in_(["PRESENT", "LATE", "HALF_DAY"]),
+            )
+        )
+        or 0
+    )
+
     return DashboardStats(
         total_students=total_students,
         total_classrooms=total_classrooms,
@@ -73,4 +110,8 @@ def get_dashboard_stats(
         pending_leave_requests=pending_leaves,
         total_announcements=total_announcements,
         new_enquiries=new_enquiries,
+        open_feedback_count=open_feedback_count,
+        upcoming_fee_reminders=upcoming_fee_reminders,
+        teachers_present_today=teachers_present_today,
+        total_teachers=total_teachers,
     )

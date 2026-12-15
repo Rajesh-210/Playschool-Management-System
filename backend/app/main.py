@@ -19,8 +19,11 @@ from app.routers import (
     daily_logs,
     dashboard,
     enquiries,
+    feedback,
     fees,
+    holidays,
     leaves,
+    teacher_attendance,
     users,
 )
 from app.seed import seed_database
@@ -118,3 +121,6 @@ app.include_router(fees.router, prefix=api_prefix)
 app.include_router(announcements.router, prefix=api_prefix)
 app.include_router(leaves.router, prefix=api_prefix)
 app.include_router(enquiries.router, prefix=api_prefix)
+app.include_router(feedback.router, prefix=api_prefix)
+app.include_router(teacher_attendance.router, prefix=api_prefix)
+app.include_router(holidays.router, prefix=api_prefix)

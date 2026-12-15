@@ -12,6 +12,10 @@ MealStatus = Literal["All", "Half", "None"]
 InvoiceStatus = Literal["PAID", "PENDING", "OVERDUE"]
 LeaveStatus = Literal["PENDING", "APPROVED", "REJECTED"]
 EnquiryStatus = Literal["NEW", "CONTACTED", "VISITED", "ENROLLED", "CLOSED"]
+FeedbackStatus = Literal["OPEN", "IN_REVIEW", "RESOLVED"]
+TeacherAttendanceStatus = Literal["PRESENT", "LATE", "HALF_DAY", "ABSENT"]
+HolidayCategory = Literal["National", "Festival", "School Event", "Vacation"]
+ReminderUrgency = Literal["DUE_SOON", "DUE_TODAY", "OVERDUE"]
 
 
 class TokenResponse(BaseModel):
@@ -291,6 +295,10 @@ class DashboardStats(BaseModel):
     pending_leave_requests: int
     total_announcements: int
     new_enquiries: int = 0
+    open_feedback_count: int = 0
+    upcoming_fee_reminders: int = 0
+    teachers_present_today: int = 0
+    total_teachers: int = 0
 
 
 class AdmissionEnquiryCreate(BaseModel):
@@ -323,3 +331,98 @@ class AdmissionEnquiryOut(AdmissionEnquiryCreate):
     status: EnquiryStatus
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
+
+
+class ParentFeedbackCreate(BaseModel):
+    child_id: int | None = None
+    category: str = Field(default="Academics", min_length=2, max_length=40)
+    subject: str = Field(min_length=3, max_length=160)
+    message: str = Field(min_length=5)
+
+
+class ParentFeedbackUpdate(BaseModel):
+    status: FeedbackStatus
+    staff_response: str = Field(default="")
+
+
+class ParentFeedbackOut(BaseModel):
+    id: int
+    child_id: int | None = None
+    child_name: str = ""
+    classroom_name: str = ""
+    parent_id: int
+    parent_name: str = ""
+    parent_phone: str = ""
+    category: str
+    subject: str
+    message: str
+    status: FeedbackStatus
+    staff_response: str = ""
+    responder_name: str = ""
+    created_at: datetime
+    updated_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TeacherAttendanceUpsert(BaseModel):
+    teacher_id: int
+    attendance_date: date
+    status: TeacherAttendanceStatus
+    check_in_time: str = Field(default="", max_length=20)
+    check_out_time: str = Field(default="", max_length=20)
+    remarks: str = Field(default="", max_length=255)
+
+
+class TeacherAttendanceOut(BaseModel):
+    id: int
+    teacher_id: int
+    teacher_name: str = ""
+    teacher_email: str = ""
+    teacher_phone: str = ""
+    attendance_date: date
+    status: TeacherAttendanceStatus
+    check_in_time: str = ""
+    check_out_time: str = ""
+    remarks: str = ""
+    model_config = ConfigDict(from_attributes=True)
+
+
+class HolidayCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=160)
+    holiday_date: date
+    end_date: date | None = None
+    category: HolidayCategory = "Festival"
+    description: str = Field(default="")
+
+
+class HolidayOut(HolidayCreate):
+    id: int
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FeeReminderOut(BaseModel):
+    invoice_id: int
+    invoice_number: str
+    child_id: int
+    child_name: str
+    classroom_name: str = ""
+    parent_id: int
+    parent_name: str
+    parent_email: str
+    parent_phone: str = ""
+    billing_month: str
+    total_amount: float
+    due_date: date
+    days_until_due: int
+    urgency: ReminderUrgency
+    message: str
+    notified_at: datetime | None = None
+
+
+class FeeReminderDispatchOut(BaseModel):
+    as_of_date: date
+    days_before: int
+    dispatched_count: int
+    email_sent_count: int
+    reminders: list[FeeReminderOut]

@@ -4,9 +4,11 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { AdmissionsPage } from "./pages/AdmissionsPage";
 import { AnnouncementsLeavesPage } from "./pages/AnnouncementsLeavesPage";
 import { AttendancePage } from "./pages/AttendancePage";
+import { CalendarPage } from "./pages/CalendarPage";
 import { ClassroomsPage } from "./pages/ClassroomsPage";
 import { DailyLogsPage } from "./pages/DailyLogsPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { FeedbackPage } from "./pages/FeedbackPage";
 import { FeesPage } from "./pages/FeesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { StudentsPage } from "./pages/StudentsPage";
@@ -37,6 +39,8 @@ const AppShell: React.FC = () => {
       {activeTab === "daily_logs" && <DailyLogsPage />}
       {activeTab === "fees" && <FeesPage />}
       {activeTab === "notices" && <AnnouncementsLeavesPage />}
+      {activeTab === "feedback" && <FeedbackPage />}
+      {activeTab === "calendar" && <CalendarPage />}
       {activeTab === "admissions" && <AdmissionsPage />}
       {activeTab === "users" && <UsersPage />}
     </Layout>

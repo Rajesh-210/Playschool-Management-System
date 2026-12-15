@@ -22,6 +22,12 @@ const STATUS_STYLES: Record<string, string> = {
   ENROLLED: "bg-emerald-500/15 text-emerald-800 border-emerald-300/60",
   CLOSED: "bg-slate-500/15 text-slate-700 border-slate-300/60",
   LEFT: "bg-slate-500/15 text-slate-700 border-slate-300/60",
+  OPEN: "bg-rose-500/15 text-rose-800 border-rose-300/70",
+  IN_REVIEW: "bg-amber-500/15 text-amber-900 border-amber-300/70",
+  RESOLVED: "bg-emerald-500/15 text-emerald-800 border-emerald-300/60",
+  HALF_DAY: "bg-violet-500/15 text-violet-900 border-violet-300/70",
+  DUE_SOON: "bg-amber-500/15 text-amber-900 border-amber-300/70",
+  DUE_TODAY: "bg-orange-500/15 text-orange-900 border-orange-300/70",
 };
 
 export const StatusBadge: React.FC<{ value: string }> = ({ value }) => {

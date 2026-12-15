@@ -92,6 +92,9 @@ class Child(Base):
     leave_requests: Mapped[list["LeaveRequest"]] = relationship(
         "LeaveRequest", back_populates="child", cascade="all, delete-orphan"
     )
+    feedback_items: Mapped[list["ParentFeedback"]] = relationship(
+        "ParentFeedback", back_populates="child", cascade="all, delete-orphan"
+    )
 
 
 class Attendance(Base):
@@ -205,4 +208,72 @@ class AdmissionEnquiry(Base):
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="NEW")  # NEW, CONTACTED, VISITED, ENROLLED, CLOSED
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class ParentFeedback(Base):
+    """Parent feedback or concern about a student with staff response tracking."""
+
+    __tablename__ = "parent_feedback"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    child_id: Mapped[int | None] = mapped_column(ForeignKey("children.id"), nullable=True, index=True)
+    parent_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    category: Mapped[str] = mapped_column(String(40), nullable=False, default="Academics")
+    subject: Mapped[str] = mapped_column(String(160), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="OPEN")  # OPEN, IN_REVIEW, RESOLVED
+    staff_response: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    responded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    child: Mapped["Child | None"] = relationship("Child", back_populates="feedback_items")
+
+
+class TeacherAttendance(Base):
+    """Daily attendance log for teaching staff."""
+
+    __tablename__ = "teacher_attendance"
+    __table_args__ = (UniqueConstraint("teacher_id", "attendance_date", name="uq_teacher_attendance_date"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    teacher_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    attendance_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PRESENT")  # PRESENT, LATE, HALF_DAY, ABSENT
+    check_in_time: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    check_out_time: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    remarks: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    marked_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+
+class Holiday(Base):
+    """School holiday and academic calendar event."""
+
+    __tablename__ = "holidays"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    holiday_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    category: Mapped[str] = mapped_column(String(40), nullable=False, default="Festival")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class FeeReminderLog(Base):
+    """Audit log of automated or manual term-fee reminders sent to parents."""
+
+    __tablename__ = "fee_reminder_logs"
+    __table_args__ = (UniqueConstraint("invoice_id", "reminder_date", name="uq_fee_reminder_invoice_date"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("fee_invoices.id", ondelete="CASCADE"), nullable=False, index=True)
+    child_id: Mapped[int] = mapped_column(ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True)
+    parent_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    reminder_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    due_date: Mapped[date] = mapped_column(Date, nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    channel: Mapped[str] = mapped_column(String(30), nullable=False, default="IN_APP")
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 

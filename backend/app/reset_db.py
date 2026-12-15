@@ -13,7 +13,11 @@ from app.models import (
     Classroom,
     DailyLog,
     FeeInvoice,
+    FeeReminderLog,
+    Holiday,
     LeaveRequest,
+    ParentFeedback,
+    TeacherAttendance,
     User,
 )
 from app.seed import DEFAULT_DEMO_PASSWORD, _ensure_primary_classrooms
@@ -48,7 +52,11 @@ def ensure_minimal_admin_and_classrooms(db: Session) -> None:
 
 
 def reset_to_clean_school(db: Session) -> None:
-    """Delete all students, parents, teachers, logs, fees, and enquiries while keeping Admin + classrooms."""
+    """Delete all students, parents, teachers, logs, fees, feedback, holidays, and enquiries while keeping Admin + classrooms."""
+    db.execute(delete(FeeReminderLog))
+    db.execute(delete(ParentFeedback))
+    db.execute(delete(TeacherAttendance))
+    db.execute(delete(Holiday))
     db.execute(delete(DailyLog))
     db.execute(delete(Attendance))
     db.execute(delete(FeeInvoice))

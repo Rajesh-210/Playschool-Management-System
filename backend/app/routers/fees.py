@@ -2,19 +2,24 @@
 
 from datetime import date, timedelta
 from decimal import Decimal
+from email.message import EmailMessage
+import smtplib
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.auth import get_current_user, require_roles
+from app.config import get_settings
 from app.database import get_db
-from app.models import Child, FeeInvoice, User
+from app.models import Child, FeeInvoice, FeeReminderLog, User
 from app.schemas import (
     FeeInvoiceCreate,
     FeeInvoiceOut,
     FeeInvoiceUpdate,
     FeePaymentUpdate,
     FeePlanGenerateRequest,
+    FeeReminderDispatchOut,
+    FeeReminderOut,
     FeeTierOut,
 )
 
@@ -147,6 +152,188 @@ def get_fee_structure(_: User = Depends(get_current_user)) -> list[FeeTierOut]:
             )
         )
     return out
+
+
+def _build_reminder_message(
+    child_name: str, billing_month: str, total_amount: float, due_date: date, days_until_due: int
+) -> tuple[str, str]:
+    amount_str = f"₹{total_amount:,.0f}"
+    if days_until_due < 0:
+        return (
+            "OVERDUE",
+            f"Overdue Alert: Term fee ({billing_month}) of {amount_str} for {child_name} was due on {due_date.isoformat()}. Please pay at the earliest.",
+        )
+    if days_until_due == 0:
+        return (
+            "DUE_TODAY",
+            f"Due Today: Term fee ({billing_month}) of {amount_str} for {child_name} is due on {due_date.isoformat()}. Please make an on-time payment.",
+        )
+    return (
+        "DUE_SOON",
+        f"Reminder: Term fee ({billing_month}) of {amount_str} for {child_name} is due on {due_date.isoformat()} (in {days_until_due} day(s)). Please make an on-time payment.",
+    )
+
+
+def _evaluate_reminders(
+    db: Session,
+    current_user: User,
+    check_date: date,
+    days_before: int,
+    auto_log: bool = False,
+) -> list[FeeReminderOut]:
+    cutoff_date = check_date + timedelta(days=days_before)
+    stmt = (
+        select(FeeInvoice)
+        .join(Child)
+        .options(
+            joinedload(FeeInvoice.child).joinedload(Child.parent),
+            joinedload(FeeInvoice.child).joinedload(Child.classroom),
+        )
+        .where(
+            FeeInvoice.status.in_(["PENDING", "OVERDUE"]),
+            FeeInvoice.due_date <= cutoff_date,
+        )
+        .order_by(FeeInvoice.due_date.asc(), FeeInvoice.id.asc())
+    )
+    if current_user.role == "PARENT":
+        stmt = stmt.where(Child.parent_id == current_user.id)
+
+    due_invoices = db.scalars(stmt).unique().all()
+    if not due_invoices:
+        return []
+
+    invoice_ids = [inv.id for inv in due_invoices]
+    existing_logs = {
+        log.invoice_id: log
+        for log in db.scalars(
+            select(FeeReminderLog)
+            .where(FeeReminderLog.invoice_id.in_(invoice_ids))
+            .order_by(FeeReminderLog.sent_at.asc())
+        ).all()
+    }
+    today_logged_ids = {
+        log.invoice_id
+        for log in db.scalars(
+            select(FeeReminderLog).where(
+                FeeReminderLog.invoice_id.in_(invoice_ids),
+                FeeReminderLog.reminder_date == check_date,
+            )
+        ).all()
+    }
+
+    reminders: list[FeeReminderOut] = []
+    created_logs = False
+    for inv in due_invoices:
+        child = inv.child
+        parent = child.parent if child else None
+        if not child or not parent:
+            continue
+        child_name = f"{child.first_name} {child.last_name}"
+        days_until_due = (inv.due_date - check_date).days
+        urgency, msg = _build_reminder_message(
+            child_name, inv.billing_month, float(inv.total_amount), inv.due_date, days_until_due
+        )
+
+        if auto_log and inv.id not in today_logged_ids:
+            new_log = FeeReminderLog(
+                invoice_id=inv.id,
+                child_id=child.id,
+                parent_id=parent.id,
+                reminder_date=check_date,
+                due_date=inv.due_date,
+                message=msg,
+                channel="IN_APP",
+            )
+            db.add(new_log)
+            existing_logs[inv.id] = new_log
+            today_logged_ids.add(inv.id)
+            created_logs = True
+
+        logged = existing_logs.get(inv.id)
+        reminders.append(
+            FeeReminderOut(
+                invoice_id=inv.id,
+                invoice_number=inv.invoice_number,
+                child_id=child.id,
+                child_name=child_name,
+                classroom_name=child.classroom.name if child.classroom else "",
+                parent_id=parent.id,
+                parent_name=parent.full_name,
+                parent_email=parent.email,
+                parent_phone=parent.phone,
+                billing_month=inv.billing_month,
+                total_amount=float(inv.total_amount),
+                due_date=inv.due_date,
+                days_until_due=days_until_due,
+                urgency=urgency,  # type: ignore[arg-type]
+                message=msg,
+                notified_at=logged.sent_at if logged else None,
+            )
+        )
+
+    if created_logs:
+        db.commit()
+    return reminders
+
+
+def _send_smtp_reminder(to_email: str, subject: str, body: str) -> bool:
+    settings = get_settings()
+    if not settings.smtp_host or not settings.smtp_from:
+        return False
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = settings.smtp_from
+    msg["To"] = to_email
+    msg.set_content(body)
+    try:
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as server:
+            server.starttls()
+            if settings.smtp_user and settings.smtp_password:
+                server.login(settings.smtp_user, settings.smtp_password)
+            server.send_message(msg)
+        return True
+    except OSError:
+        return False
+
+
+@router.get("/reminders", response_model=list[FeeReminderOut])
+def get_upcoming_fee_reminders(
+    as_of_date: date | None = Query(default=None),
+    days_before: int = Query(default=3, ge=0, le=30),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[FeeReminderOut]:
+    """Return automated 3-day-advance and overdue term fee reminders for parents & staff."""
+    check_date = as_of_date or date.today()
+    return _evaluate_reminders(db, current_user, check_date, days_before, auto_log=True)
+
+
+@router.post("/reminders/dispatch", response_model=FeeReminderDispatchOut)
+def dispatch_fee_reminders(
+    as_of_date: date | None = Query(default=None),
+    days_before: int = Query(default=3, ge=0, le=30),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("ADMIN")),
+) -> FeeReminderDispatchOut:
+    """Trigger/sync automated 3-day term fee reminders (and send emails if SMTP is configured)."""
+    check_date = as_of_date or date.today()
+    reminders = _evaluate_reminders(db, current_user, check_date, days_before, auto_log=True)
+    email_sent = 0
+    for rem in reminders:
+        sent = _send_smtp_reminder(
+            rem.parent_email,
+            f"Edu Vedha Fee Reminder: {rem.billing_month} due on {rem.due_date.isoformat()}",
+            f"Dear {rem.parent_name},\n\n{rem.message}\n\nThank you,\nEdu Vedha International Play School",
+        )
+        if sent:
+            email_sent += 1
+    return FeeReminderDispatchOut(
+        as_of_date=check_date,
+        days_before=days_before,
+        dispatched_count=len(reminders),
+        email_sent_count=email_sent,
+        reminders=reminders,
+    )
 
 
 @router.get("", response_model=list[FeeInvoiceOut])

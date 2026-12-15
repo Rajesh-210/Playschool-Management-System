@@ -57,7 +57,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0003_widen_billing_month"
+        assert version_row[0] == "0004_feedback_teacher_att_holidays"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -202,6 +202,153 @@ def test_admin_fee_payment_and_leave_approval(client: TestClient):
     del_inv = client.delete(f"/api/v1/fees/{inv_id}", headers=admin_headers)
     assert del_inv.status_code == 200
     assert del_inv.json()["message"] == "Invoice deleted successfully"
+
+
+def test_feedback_teacher_attendance_holidays_and_fee_reminders(client: TestClient):
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    teacher_headers = _login(client, "ananya.teacher@eduvedha.edu")
+    parent_headers = _login(client, "rajesh.parent@example.com")
+    other_parent_headers = _login(client, "sneha.parent@example.com")
+
+    # 1. Parent Feedback / Concerns
+    fb_res = client.post(
+        "/api/v1/feedback",
+        headers=parent_headers,
+        json={
+            "child_id": 1,
+            "category": "Academics",
+            "subject": "Reading Fluency Support",
+            "message": "My child is not reading properly, please take special care.",
+        },
+    )
+    assert fb_res.status_code == 201
+    fb_id = fb_res.json()["id"]
+    assert fb_res.json()["status"] == "OPEN"
+
+    # Parent cannot submit feedback for another parent's child
+    forbidden_fb = client.post(
+        "/api/v1/feedback",
+        headers=other_parent_headers,
+        json={
+            "child_id": 1,
+            "category": "General",
+            "subject": "Test",
+            "message": "Should fail isolation check",
+        },
+    )
+    assert forbidden_fb.status_code == 403
+
+    # Other parent cannot see Rajesh's feedback
+    other_list = client.get("/api/v1/feedback", headers=other_parent_headers)
+    assert other_list.status_code == 200
+    assert all(item["id"] != fb_id for item in other_list.json())
+
+    # Teacher responds & resolves concern
+    reply_res = client.patch(
+        f"/api/v1/feedback/{fb_id}",
+        headers=teacher_headers,
+        json={
+            "status": "RESOLVED",
+            "staff_response": "We added 15 minutes of daily phonics practice for Aarav.",
+        },
+    )
+    assert reply_res.status_code == 200
+    assert reply_res.json()["status"] == "RESOLVED"
+    assert "phonics" in reply_res.json()["staff_response"]
+
+    # 2. Teachers Attendance
+    teachers_res = client.get("/api/v1/users?role=TEACHER", headers=admin_headers)
+    assert teachers_res.status_code == 200
+    teacher_id = teachers_res.json()[0]["id"]
+
+    t_att = client.post(
+        "/api/v1/teacher-attendance",
+        headers=admin_headers,
+        json={
+            "teacher_id": teacher_id,
+            "attendance_date": "2026-12-15",
+            "status": "PRESENT",
+            "check_in_time": "08:30 AM",
+            "check_out_time": "03:30 PM",
+            "remarks": "On time",
+        },
+    )
+    assert t_att.status_code == 200
+    assert t_att.json()["status"] == "PRESENT"
+
+    t_view = client.get("/api/v1/teacher-attendance?target_date=2026-12-15", headers=teacher_headers)
+    assert t_view.status_code == 200
+    assert len(t_view.json()) >= 1
+
+    # 3. Holidays & School Calendar
+    hol_res = client.post(
+        "/api/v1/holidays",
+        headers=admin_headers,
+        json={
+            "title": "Annual Sports Day",
+            "holiday_date": "2027-02-12",
+            "category": "School Event",
+            "description": "Campus celebration for all standards.",
+        },
+    )
+    assert hol_res.status_code == 201
+    hol_id = hol_res.json()["id"]
+
+    seed_hol = client.post("/api/v1/holidays/seed-standard", headers=admin_headers)
+    assert seed_hol.status_code == 200
+    assert len(seed_hol.json()) >= 7
+
+    parent_hol = client.get("/api/v1/holidays", headers=parent_headers)
+    assert parent_hol.status_code == 200
+    assert any(h["id"] == hol_id for h in parent_hol.json())
+
+    forbidden_hol = client.delete(f"/api/v1/holidays/{hol_id}", headers=parent_headers)
+    assert forbidden_hol.status_code == 403
+
+    del_hol = client.delete(f"/api/v1/holidays/{hol_id}", headers=admin_headers)
+    assert del_hol.status_code == 200
+
+    # 4. Automated 3-Day Advance Term Fee Reminders (example due date 2027-03-14)
+    term_inv = client.post(
+        "/api/v1/fees",
+        headers=admin_headers,
+        json={
+            "child_id": 1,
+            "invoice_type": "TERM_2",
+            "billing_month": "Term 2 Tuition (Mar 2027)",
+            "tuition_amount": 13000,
+            "due_date": "2027-03-14",
+        },
+    )
+    assert term_inv.status_code == 201
+    term_inv_id = term_inv.json()["id"]
+
+    # 4 days before (2027-03-10): should NOT include the 2027-03-14 invoice
+    rem_early = client.get(
+        "/api/v1/fees/reminders?as_of_date=2027-03-10&days_before=3",
+        headers=parent_headers,
+    )
+    assert rem_early.status_code == 200
+    assert all(r["invoice_id"] != term_inv_id for r in rem_early.json())
+
+    # 3 days before (2027-03-11): MUST trigger reminder for 2027-03-14 due date
+    rem_due_soon = client.get(
+        "/api/v1/fees/reminders?as_of_date=2027-03-11&days_before=3",
+        headers=parent_headers,
+    )
+    assert rem_due_soon.status_code == 200
+    matched = [r for r in rem_due_soon.json() if r["invoice_id"] == term_inv_id]
+    assert len(matched) == 1
+    assert matched[0]["days_until_due"] == 3
+    assert matched[0]["urgency"] == "DUE_SOON"
+    assert "2027-03-14" in matched[0]["message"]
+
+    dispatch_res = client.post(
+        "/api/v1/fees/reminders/dispatch?as_of_date=2027-03-11&days_before=3",
+        headers=admin_headers,
+    )
+    assert dispatch_res.status_code == 200
+    assert dispatch_res.json()["dispatched_count"] >= 1
 
 
 def test_public_enquiry_conversion_and_user_management(client: TestClient):
@@ -368,11 +515,15 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
         assert inv1.admission_fee == Decimal("5000.00")
 
         # Verify clean production reset keeps only ADMIN + classrooms
-        from app.models import Child, User
+        from app.models import Child, FeeReminderLog, Holiday, ParentFeedback, TeacherAttendance, User
         from app.reset_db import reset_to_clean_school
 
         reset_to_clean_school(db)
         assert db.scalar(select(Child.id).limit(1)) is None
+        assert db.scalar(select(ParentFeedback.id).limit(1)) is None
+        assert db.scalar(select(TeacherAttendance.id).limit(1)) is None
+        assert db.scalar(select(Holiday.id).limit(1)) is None
+        assert db.scalar(select(FeeReminderLog.id).limit(1)) is None
         remaining_users = list(db.scalars(select(User)).all())
         assert len(remaining_users) == 1
         assert remaining_users[0].role == "ADMIN"
