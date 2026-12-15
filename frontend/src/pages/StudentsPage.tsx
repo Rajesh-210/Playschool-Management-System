@@ -306,7 +306,7 @@ export const StudentsPage: React.FC = () => {
         </form>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {filteredChildren.map((child, idx) => {
           const hasAllergy = child.allergies && child.allergies.toLowerCase() !== "none";
           const initials = `${child.first_name[0] || ""}${child.last_name[0] || ""}`.toUpperCase();

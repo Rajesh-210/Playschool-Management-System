@@ -108,7 +108,7 @@ export const AdmissionsPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {enquiries.map((enq) => (
           <div key={enq.id} className="glass-card rounded-3xl p-5 space-y-3">
             <div className="flex items-start justify-between gap-2">

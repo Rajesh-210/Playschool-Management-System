@@ -86,7 +86,7 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
 
   return (
     <div className="relative min-h-screen overflow-x-hidden">
-      <div className="max-w-[1500px] mx-auto px-3 sm:px-5 lg:px-7 py-4 flex flex-col gap-5">
+      <div className="w-full px-3 sm:px-5 lg:px-6 py-3 sm:py-4 flex flex-col gap-5">
         {/* Floating Aurora Glass Topbar (Interactive Campus Hub) */}
         <header className="no-print aurora-topbar rounded-[1.75rem] px-4 py-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">

@@ -190,7 +190,7 @@ export const ClassroomsPage: React.FC = () => {
         </form>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
         {classrooms.map((room, idx) => {
           const pct = room.capacity > 0 ? Math.min(100, Math.round((room.enrolled_count / room.capacity) * 100)) : 0;
           const style = POD_STYLES[idx % POD_STYLES.length];

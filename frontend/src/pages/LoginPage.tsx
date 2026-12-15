@@ -145,7 +145,7 @@ export const LoginPage: React.FC = () => {
       </div>
 
       {/* Top Minimal Liquid Glass Brand Bar */}
-      <header className="relative z-10 max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 py-1">
+      <header className="relative z-10 max-w-[1440px] w-full mx-auto flex flex-wrap items-center justify-between gap-3 py-1">
         <div className="flex items-center gap-2.5 liquid-glass-pill rounded-full px-3.5 py-1.5">
           <img
             src={SCHOOL_INFO.logoUrl}
@@ -185,7 +185,7 @@ export const LoginPage: React.FC = () => {
       </header>
 
       {/* Main Split Liquid Glass Capsule */}
-      <div className="relative z-10 max-w-5xl w-full mx-auto my-6">
+      <div className="relative z-10 max-w-[1440px] w-full mx-auto my-6">
         {/* Refractive Liquid Glass Droplets */}
         <div className="pointer-events-none hidden md:block liquid-droplet animate-float-slow h-20 w-20 rounded-full -bottom-7 -left-8 absolute z-20" />
         <div className="pointer-events-none hidden md:block liquid-droplet animate-float-slow h-14 w-14 rounded-[1.4rem] rotate-12 top-8 -right-6 absolute z-20" />
@@ -381,7 +381,7 @@ export const LoginPage: React.FC = () => {
         </div>
       </div>
 
-      <footer className="relative z-10 max-w-5xl w-full mx-auto text-center text-[11px] text-slate-700 font-semibold py-1">
+      <footer className="relative z-10 max-w-[1440px] w-full mx-auto text-center text-[11px] text-slate-700 font-semibold py-1">
         © {new Date().getFullYear()} {SCHOOL_INFO.name} · {SCHOOL_INFO.shortAddress}
       </footer>
 
