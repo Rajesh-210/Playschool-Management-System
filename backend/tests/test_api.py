@@ -57,7 +57,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0007_academic_foundation"
+        assert version_row[0] == "0008_exam_setup"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -622,6 +622,171 @@ def test_feedback_teacher_attendance_holidays_and_fee_reminders(client: TestClie
     assert client.delete(f"/api/v1/academics/subjects/{custom_sub_id}", headers=admin_headers).status_code == 200
 
 
+def test_phase2_exam_patterns_grading_and_schedules(client: TestClient):
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    teacher_headers = _login(client, "ananya.teacher@eduvedha.edu")
+    parent_headers = _login(client, "rajesh.parent@example.com")
+
+    years = client.get("/api/v1/academics/years", headers=admin_headers).json()
+    current_year_id = next(y["id"] for y in years if y["is_current"])
+
+    # 1. Seed default exam patterns across Kindergarten (GRADE_SKILL) and 1st-5th Std (MARKS)
+    seeded_patterns = client.post(
+        "/api/v1/academics/exam-patterns/seed-defaults",
+        headers=admin_headers,
+        json={"academic_year_id": current_year_id},
+    )
+    assert seeded_patterns.status_code == 200
+    pat_list = seeded_patterns.json()
+    kg_pat = next(p for p in pat_list if p["program_level"] == "Playgroup")
+    assert kg_pat["assessment_type"] == "GRADE_SKILL"
+    assert "Oral Assessment" in kg_pat["skill_categories"]
+
+    pri_pat = next(
+        p for p in pat_list if p["program_level"] == "5th Std" and p["name"] == "Unit Test 1"
+    )
+    assert pri_pat["assessment_type"] == "MARKS"
+    assert pri_pat["default_max_marks"] == 25
+    assert pri_pat["weightage_percent"] == 10
+
+    # Custom multi-class pattern & RBAC check
+    assert (
+        client.post(
+            "/api/v1/academics/exam-patterns",
+            headers=teacher_headers,
+            json={"academic_year_id": current_year_id, "classroom_ids": [5], "name": "Surprise Test"},
+        ).status_code
+        == 403
+    )
+
+    custom_pats = client.post(
+        "/api/v1/academics/exam-patterns",
+        headers=admin_headers,
+        json={
+            "academic_year_id": current_year_id,
+            "classroom_ids": [5, 6],
+            "name": "Pre-Quarterly Assessment",
+            "default_max_marks": 40,
+            "default_passing_marks": 15,
+            "weightage_percent": 15,
+            "start_date": "2026-12-20",
+            "end_date": "2026-12-26",
+        },
+    )
+    assert custom_pats.status_code == 201
+    assert len(custom_pats.json()) == 2
+    assert client.delete(
+        f"/api/v1/academics/exam-patterns/{custom_pats.json()[1]['id']}", headers=admin_headers
+    ).status_code == 200
+
+    # 2. Grading rules auto-init & customization
+    rules_res = client.get(
+        f"/api/v1/academics/grading-rules?academic_year_id={current_year_id}",
+        headers=admin_headers,
+    )
+    assert rules_res.status_code == 200
+    rules = rules_res.json()
+    assert any(r["applies_to"] == "PRIMARY" and r["grade_label"] == "A+" for r in rules)
+    assert any(r["applies_to"] == "KINDERGARTEN" and r["grade_label"] == "Excellent" for r in rules)
+
+    bad_grade = client.post(
+        "/api/v1/academics/grading-rules",
+        headers=admin_headers,
+        json={
+            "academic_year_id": current_year_id,
+            "applies_to": "PRIMARY",
+            "grade_label": "Invalid",
+            "min_percentage": 80,
+            "max_percentage": 50,
+        },
+    )
+    assert bad_grade.status_code == 400
+
+    # 3. Exam scheduling, publish gate, and role scoping
+    # Before publishing, cannot publish an empty timetable
+    pub_empty = client.post(
+        f"/api/v1/academics/exam-patterns/{kg_pat['id']}/publish-timetable",
+        headers=admin_headers,
+        json={"published": True},
+    )
+    assert pub_empty.status_code == 400
+
+    # Auto-schedule Playgroup subjects (parent's child Aadhya is in Playgroup, classroom_id=1)
+    auto_kg = client.post(
+        f"/api/v1/academics/exam-patterns/{kg_pat['id']}/auto-schedule",
+        headers=admin_headers,
+        json={
+            "start_date": "2026-12-21",
+            "start_time": "09:30",
+            "end_time": "10:30",
+            "room_note": "Sunshine Room",
+        },
+    )
+    assert auto_kg.status_code == 200
+    assert len(auto_kg.json()) > 0
+
+    # Auto-schedule 5th Std (parent should NOT see 5th Std even if published)
+    auto_5th = client.post(
+        f"/api/v1/academics/exam-patterns/{pri_pat['id']}/auto-schedule",
+        headers=admin_headers,
+        json={"start_date": "2026-12-21", "start_time": "10:00", "end_time": "11:00"},
+    )
+    assert auto_5th.status_code == 200
+
+    # Draft timetables are hidden from Teacher and Parent
+    parent_draft = client.get(
+        f"/api/v1/academics/schedules?academic_year_id={current_year_id}",
+        headers=parent_headers,
+    )
+    assert parent_draft.status_code == 200
+    assert len(parent_draft.json()) == 0
+
+    # Publish both KG & 5th Std timetables
+    assert (
+        client.post(
+            f"/api/v1/academics/exam-patterns/{kg_pat['id']}/publish-timetable",
+            headers=admin_headers,
+            json={"published": True},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/v1/academics/exam-patterns/{pri_pat['id']}/publish-timetable",
+            headers=admin_headers,
+            json={"published": True},
+        ).status_code
+        == 200
+    )
+
+    # Parent sees ONLY published schedules for their own children's classrooms (1 & 2)
+    parent_pub = client.get(
+        f"/api/v1/academics/schedules?academic_year_id={current_year_id}",
+        headers=parent_headers,
+    )
+    assert parent_pub.status_code == 200
+    assert len(parent_pub.json()) > 0
+    assert all(s["classroom_id"] in {1, 2} and s["is_timetable_published"] for s in parent_pub.json())
+
+    # Teacher sees published schedules for their assigned classes/subjects (Ananya leads Playgroup, classroom_id=1)
+    teacher_pub = client.get(
+        f"/api/v1/academics/schedules?academic_year_id={current_year_id}",
+        headers=teacher_headers,
+    )
+    assert teacher_pub.status_code == 200
+    assert len(teacher_pub.json()) > 0
+    assert all(s["is_timetable_published"] for s in teacher_pub.json())
+
+    # Invalid time range rejected on schedule patch
+    slot_id = auto_5th.json()[0]["id"]
+    bad_time = client.patch(
+        f"/api/v1/academics/schedules/{slot_id}",
+        headers=admin_headers,
+        json={"start_time": "14:00", "end_time": "12:00"},
+    )
+    assert bad_time.status_code == 400
+
+
 def test_public_enquiry_conversion_and_user_management(client: TestClient):
     enq_res = client.post(
         "/api/v1/enquiries",
@@ -789,7 +954,10 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
         from app.models import (
             AcademicYear,
             Child,
+            ExamPattern,
+            ExamSchedule,
             FeeReminderLog,
+            GradingRule,
             Holiday,
             ParentFeedback,
             Subject,
@@ -800,6 +968,9 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
 
         reset_to_clean_school(db)
         assert db.scalar(select(Child.id).limit(1)) is None
+        assert db.scalar(select(ExamSchedule.id).limit(1)) is None
+        assert db.scalar(select(ExamPattern.id).limit(1)) is None
+        assert db.scalar(select(GradingRule.id).limit(1)) is None
         assert db.scalar(select(Subject.id).limit(1)) is None
         assert db.scalar(select(AcademicYear.id).limit(1)) is not None
         assert db.scalar(select(ParentFeedback.id).limit(1)) is None

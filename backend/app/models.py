@@ -297,6 +297,12 @@ class AcademicYear(Base):
     subjects: Mapped[list["Subject"]] = relationship(
         "Subject", back_populates="academic_year", cascade="all, delete-orphan"
     )
+    exam_patterns: Mapped[list["ExamPattern"]] = relationship(
+        "ExamPattern", back_populates="academic_year", cascade="all, delete-orphan"
+    )
+    grading_rules: Mapped[list["GradingRule"]] = relationship(
+        "GradingRule", back_populates="academic_year", cascade="all, delete-orphan"
+    )
 
 
 class Subject(Base):
@@ -325,5 +331,100 @@ class Subject(Base):
 
     academic_year: Mapped["AcademicYear"] = relationship("AcademicYear", back_populates="subjects")
     classroom: Mapped["Classroom"] = relationship("Classroom")
+    teacher: Mapped["User | None"] = relationship("User")
+
+
+class ExamPattern(Base):
+    """Class-wise examination pattern (skill-based for Kindergarten, marks-based for Primary)."""
+
+    __tablename__ = "exam_patterns"
+    __table_args__ = (
+        UniqueConstraint("academic_year_id", "classroom_id", "name", name="uq_exam_pattern_year_class_name"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    academic_year_id: Mapped[int] = mapped_column(
+        ForeignKey("academic_years.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    classroom_id: Mapped[int] = mapped_column(
+        ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    assessment_type: Mapped[str] = mapped_column(String(20), nullable=False, default="MARKS")  # MARKS, GRADE_SKILL
+    default_max_marks: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    default_passing_marks: Mapped[int] = mapped_column(Integer, nullable=False, default=35)
+    weightage_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    skill_categories_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_timetable_published: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    timetable_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    academic_year: Mapped["AcademicYear"] = relationship("AcademicYear", back_populates="exam_patterns")
+    classroom: Mapped["Classroom"] = relationship("Classroom")
+    schedules: Mapped[list["ExamSchedule"]] = relationship(
+        "ExamSchedule", back_populates="exam_pattern", cascade="all, delete-orphan"
+    )
+
+
+class GradingRule(Base):
+    """Configurable percentage-to-grade or kindergarten skill-grade scale per academic year."""
+
+    __tablename__ = "grading_rules"
+    __table_args__ = (
+        UniqueConstraint("academic_year_id", "applies_to", "grade_label", name="uq_grading_rule_year_scope_label"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    academic_year_id: Mapped[int] = mapped_column(
+        ForeignKey("academic_years.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    applies_to: Mapped[str] = mapped_column(String(20), nullable=False, default="PRIMARY")  # PRIMARY, KINDERGARTEN
+    grade_label: Mapped[str] = mapped_column(String(40), nullable=False)
+    min_percentage: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_percentage: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    remarks_hint: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    is_passing: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    academic_year: Mapped["AcademicYear"] = relationship("AcademicYear", back_populates="grading_rules")
+
+
+class ExamSchedule(Base):
+    """Scheduled examination paper slot linking exam pattern, subject, date/time, and teacher."""
+
+    __tablename__ = "exam_schedules"
+    __table_args__ = (
+        UniqueConstraint("exam_pattern_id", "subject_id", name="uq_exam_schedule_pattern_subject"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    academic_year_id: Mapped[int] = mapped_column(
+        ForeignKey("academic_years.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    exam_pattern_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_patterns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    classroom_id: Mapped[int] = mapped_column(
+        ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    subject_id: Mapped[int] = mapped_column(
+        ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    teacher_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    exam_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    start_time: Mapped[str] = mapped_column(String(10), nullable=False, default="09:30")
+    end_time: Mapped[str] = mapped_column(String(10), nullable=False, default="11:00")
+    max_marks: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    passing_marks: Mapped[int] = mapped_column(Integer, nullable=False, default=35)
+    room_note: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    exam_pattern: Mapped["ExamPattern"] = relationship("ExamPattern", back_populates="schedules")
+    classroom: Mapped["Classroom"] = relationship("Classroom")
+    subject: Mapped["Subject"] = relationship("Subject")
     teacher: Mapped["User | None"] = relationship("User")
 

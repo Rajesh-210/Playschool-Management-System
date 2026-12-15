@@ -58,7 +58,7 @@ const NAV_ITEMS: {
   { id: "admissions", label: "Admissions", icon: ClipboardCheck, roles: ["ADMIN"] },
   { id: "students", label: "Students & Safety", icon: Baby },
   { id: "classrooms", label: "Classrooms", icon: Building2 },
-  { id: "academics", label: "Subjects & Academics", icon: GraduationCap },
+  { id: "academics", label: "Academics & Exams", icon: GraduationCap },
   { id: "attendance", label: "Attendance", icon: CalendarCheck2 },
   { id: "daily_logs", label: "Parent Diary", icon: BookOpenCheck },
   { id: "fees", label: "Fee Ledger", icon: IndianRupee, roles: ["ADMIN", "PARENT"] },

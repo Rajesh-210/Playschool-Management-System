@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from "react";
 import {
+  Award,
   BookOpen,
+  CalendarClock,
   CalendarRange,
   CheckCircle2,
+  ClipboardList,
   GraduationCap,
   Pencil,
   Plus,
@@ -13,12 +16,27 @@ import {
   X,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import {
+  ExamPatternsSection,
+  ExamTimetableSection,
+  GradingCriteriaSection,
+} from "../components/ExamSetupPanels";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
-import type { AcademicYear, AssessmentType, Classroom, Subject, User } from "../types";
+import type {
+  AcademicYear,
+  AssessmentType,
+  Classroom,
+  ExamPattern,
+  ExamSchedule,
+  GradingRule,
+  Subject,
+  User,
+} from "../types";
 
 const KINDERGARTEN_LEVELS = new Set(["Playgroup", "Nursery", "LKG", "UKG"]);
+type AcademicSubTab = "subjects" | "patterns" | "grading" | "timetable";
 
 export const AcademicsPage: React.FC = () => {
   const { user } = useAuth();
@@ -29,6 +47,10 @@ export const AcademicsPage: React.FC = () => {
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
   const [teachers, setTeachers] = useState<User[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [patterns, setPatterns] = useState<ExamPattern[]>([]);
+  const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
+  const [schedules, setSchedules] = useState<ExamSchedule[]>([]);
+  const [subTab, setSubTab] = useState<AcademicSubTab>("subjects");
 
   const [classFilter, setClassFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -95,19 +117,26 @@ export const AcademicsPage: React.FC = () => {
       }));
     }
     if (targetYearId) {
-      const subList = await apiRequest<Subject[]>(
-        `/academics/subjects?academic_year_id=${targetYearId}&include_inactive=${showInactive}`
-      );
-      setSubjects(subList);
+      await loadYearData(targetYearId, showInactive);
     }
   };
 
-  const loadSubjects = async (yearId: number, includeInact = showInactive) => {
+  const loadYearData = async (yearId: number, includeInact = showInactive) => {
     if (!yearId) return;
-    const subList = await apiRequest<Subject[]>(
-      `/academics/subjects?academic_year_id=${yearId}&include_inactive=${includeInact}`
-    );
+    const [subList, patList, gradeList, schedList] = await Promise.all([
+      apiRequest<Subject[]>(
+        `/academics/subjects?academic_year_id=${yearId}&include_inactive=${includeInact}`
+      ),
+      apiRequest<ExamPattern[]>(
+        `/academics/exam-patterns?academic_year_id=${yearId}&include_inactive=${includeInact}`
+      ),
+      apiRequest<GradingRule[]>(`/academics/grading-rules?academic_year_id=${yearId}`),
+      apiRequest<ExamSchedule[]>(`/academics/schedules?academic_year_id=${yearId}`),
+    ]);
     setSubjects(subList);
+    setPatterns(patList);
+    setGradingRules(gradeList);
+    setSchedules(schedList);
   };
 
   useEffect(() => {
@@ -116,7 +145,7 @@ export const AcademicsPage: React.FC = () => {
 
   useEffect(() => {
     if (selectedYearId) {
-      loadSubjects(selectedYearId, showInactive);
+      loadYearData(selectedYearId, showInactive);
     }
   }, [selectedYearId, showInactive]);
 
@@ -290,6 +319,8 @@ export const AcademicsPage: React.FC = () => {
     }
   };
 
+  const loadSubjects = async (yearId: number) => loadYearData(yearId, showInactive);
+
   const selectedYear = years.find((y) => y.id === selectedYearId) || years[0];
   const filteredSubjects = subjects.filter((s) => {
     const matchesClass = classFilter === "ALL" || String(s.classroom_id) === classFilter;
@@ -301,26 +332,26 @@ export const AcademicsPage: React.FC = () => {
   });
 
   const activeSubjectCount = subjects.filter((s) => s.is_active).length;
-  const configuredClassCount = new Set(subjects.filter((s) => s.is_active).map((s) => s.classroom_id)).size;
-  const assignedCount = subjects.filter((s) => s.teacher_id !== null && s.is_active).length;
+  const activePatternCount = patterns.filter((p) => p.is_active).length;
+  const publishedCount = patterns.filter((p) => p.is_timetable_published).length;
 
   return (
     <div className="space-y-6">
       <PageHeroBanner
-        eyebrow="Phase 1 · Academic Foundation"
+        eyebrow="Academics & Examinations · Phase 1 & 2"
         title={
           isAdmin
-            ? "Academic Years & Class Subjects"
+            ? "Academic Foundation & Exam Setup"
             : user?.role === "TEACHER"
-              ? "My Assigned Subjects & Classes"
-              : "Class Curriculum & Subjects"
+              ? "My Subjects, Exam Patterns & Timetable"
+              : "Curriculum, Grading & Exam Timetable"
         }
         subtitle={
           isAdmin
-            ? "Configure multi-year academic calendars, Playgroup–UKG skill subjects, 1st–5th Std marks subjects, and teacher assignments."
+            ? "Configure multi-year subjects, Kindergarten skill assessments, 1st–5th Std exam patterns, grading scales, and published timetables."
             : user?.role === "TEACHER"
-              ? "View subjects assigned to you across Playgroup–5th Std for the selected academic year."
-              : "View active curriculum subjects configured for your registered children's classes."
+              ? "View assigned subjects, active assessment patterns, grading scales, and published exam timetables."
+              : "View active class subjects, grading criteria, and published exam timetables for your children."
         }
         actions={
           isAdmin ? (
@@ -333,30 +364,34 @@ export const AcademicsPage: React.FC = () => {
                 <CalendarRange className="h-4 w-4 text-sky-300" />
                 {showYearForm ? "Close Year Form" : "+ New Academic Year"}
               </button>
-              <button
-                type="button"
-                onClick={handleSeedDefaults}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-600 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
-              >
-                <Sparkles className="h-4 w-4" />
-                Load Recommended Subjects
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowSubjectForm((s) => !s)}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 border border-white/30 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg hover:brightness-110 transition"
-              >
-                <Plus className="h-4 w-4" />
-                {showSubjectForm ? "Close" : "Add Subject"}
-              </button>
+              {subTab === "subjects" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleSeedDefaults}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-600 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    Load Recommended Subjects
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowSubjectForm((s) => !s)}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 border border-white/30 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg hover:brightness-110 transition"
+                  >
+                    <Plus className="h-4 w-4" />
+                    {showSubjectForm ? "Close" : "Add Subject"}
+                  </button>
+                </>
+              )}
             </div>
           ) : undefined
         }
         stats={[
           { label: "Academic Year", value: selectedYear?.name || "2026-27", tone: "cyan" },
           { label: "Active Subjects", value: activeSubjectCount, tone: "emerald" },
-          { label: "Classes Configured", value: `${configuredClassCount} / ${classrooms.length}`, tone: "amber" },
-          { label: "Teacher Assigned", value: assignedCount, tone: "cyan" },
+          { label: "Exam Patterns", value: activePatternCount, tone: "amber" },
+          { label: "Published Timetables", value: `${publishedCount} / ${patterns.length}`, tone: "cyan" },
         ]}
       />
 
@@ -471,6 +506,94 @@ export const AcademicsPage: React.FC = () => {
         </form>
       )}
 
+      {/* Sub-Navigation Pills */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { id: "subjects", label: "Class Subjects", icon: BookOpen, count: subjects.length },
+            { id: "patterns", label: "Exam Patterns", icon: ClipboardList, count: patterns.length },
+            { id: "grading", label: "Grading Criteria", icon: Award, count: gradingRules.length },
+            { id: "timetable", label: "Exam Timetable", icon: CalendarClock, count: schedules.length },
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = subTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSubTab(tab.id)}
+              className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-xs sm:text-sm font-bold transition ${
+                active ? "glass-btn-primary shadow-md" : "glass-panel text-slate-700 hover:bg-white"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] ${
+                  active ? "bg-white/25 text-white" : "bg-slate-200/70 text-slate-700"
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {subTab === "patterns" && (
+        <ExamPatternsSection
+          isAdmin={isAdmin}
+          selectedYearId={selectedYearId}
+          selectedYearName={selectedYear?.name || "2026-27"}
+          classrooms={classrooms}
+          teachers={teachers}
+          subjects={subjects}
+          patterns={patterns}
+          gradingRules={gradingRules}
+          schedules={schedules}
+          onRefresh={() => loadYearData(selectedYearId, showInactive)}
+          onError={setError}
+          onNotice={setNotice}
+        />
+      )}
+
+      {subTab === "grading" && (
+        <GradingCriteriaSection
+          isAdmin={isAdmin}
+          selectedYearId={selectedYearId}
+          selectedYearName={selectedYear?.name || "2026-27"}
+          classrooms={classrooms}
+          teachers={teachers}
+          subjects={subjects}
+          patterns={patterns}
+          gradingRules={gradingRules}
+          schedules={schedules}
+          onRefresh={() => loadYearData(selectedYearId, showInactive)}
+          onError={setError}
+          onNotice={setNotice}
+        />
+      )}
+
+      {subTab === "timetable" && (
+        <ExamTimetableSection
+          isAdmin={isAdmin}
+          selectedYearId={selectedYearId}
+          selectedYearName={selectedYear?.name || "2026-27"}
+          classrooms={classrooms}
+          teachers={teachers}
+          subjects={subjects}
+          patterns={patterns}
+          gradingRules={gradingRules}
+          schedules={schedules}
+          onRefresh={() => loadYearData(selectedYearId, showInactive)}
+          onError={setError}
+          onNotice={setNotice}
+        />
+      )}
+
+      {subTab === "subjects" && (
+        <>
       {/* Add Subject Form */}
       {isAdmin && showSubjectForm && (
         <form onSubmit={handleCreateSubject} className="glass-panel rounded-3xl p-6 space-y-4">
@@ -798,6 +921,8 @@ export const AcademicsPage: React.FC = () => {
             </div>
           </form>
         </div>
+      )}
+        </>
       )}
     </div>
   );

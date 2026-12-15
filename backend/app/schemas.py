@@ -600,3 +600,158 @@ class SubjectOut(BaseModel):
 class SubjectSeedRequest(BaseModel):
     academic_year_id: int
     classroom_id: int | None = None
+
+
+GradingScope = Literal["PRIMARY", "KINDERGARTEN"]
+
+
+class ExamPatternCreate(BaseModel):
+    academic_year_id: int
+    classroom_ids: list[int] = Field(min_length=1)
+    name: str = Field(min_length=2, max_length=100)
+    assessment_type: AssessmentType | None = None
+    default_max_marks: int = Field(default=100, ge=0, le=1000)
+    default_passing_marks: int = Field(default=35, ge=0, le=1000)
+    weightage_percent: int = Field(default=100, ge=0, le=100)
+    start_date: date | None = None
+    end_date: date | None = None
+    skill_categories: list[str] = Field(default_factory=list)
+    is_active: bool = True
+
+
+class ExamPatternUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    assessment_type: AssessmentType | None = None
+    default_max_marks: int | None = Field(default=None, ge=0, le=1000)
+    default_passing_marks: int | None = Field(default=None, ge=0, le=1000)
+    weightage_percent: int | None = Field(default=None, ge=0, le=100)
+    start_date: date | None = None
+    end_date: date | None = None
+    skill_categories: list[str] | None = None
+    is_active: bool | None = None
+    is_timetable_published: bool | None = None
+
+
+class ExamPatternOut(BaseModel):
+    id: int
+    academic_year_id: int
+    academic_year_name: str = ""
+    classroom_id: int
+    classroom_name: str = ""
+    program_level: str = ""
+    name: str
+    assessment_type: AssessmentType
+    default_max_marks: int
+    default_passing_marks: int
+    weightage_percent: int
+    start_date: date | None = None
+    end_date: date | None = None
+    skill_categories: list[str] = Field(default_factory=list)
+    is_active: bool
+    is_timetable_published: bool
+    timetable_published_at: datetime | None = None
+    scheduled_count: int = 0
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ExamPatternSeedRequest(BaseModel):
+    academic_year_id: int
+    classroom_id: int | None = None
+
+
+class TimetablePublishRequest(BaseModel):
+    published: bool = True
+
+
+class AutoScheduleRequest(BaseModel):
+    start_date: date
+    start_time: str = Field(default="09:30", min_length=4, max_length=10)
+    end_time: str = Field(default="11:00", min_length=4, max_length=10)
+    room_note: str = Field(default="Classroom", max_length=120)
+
+
+class GradingRuleCreate(BaseModel):
+    academic_year_id: int
+    applies_to: GradingScope = "PRIMARY"
+    grade_label: str = Field(min_length=1, max_length=40)
+    min_percentage: int = Field(default=0, ge=0, le=100)
+    max_percentage: int = Field(default=100, ge=0, le=100)
+    remarks_hint: str = Field(default="", max_length=160)
+    is_passing: bool = True
+    sort_order: int = Field(default=1, ge=1, le=50)
+
+
+class GradingRuleUpdate(BaseModel):
+    grade_label: str | None = Field(default=None, min_length=1, max_length=40)
+    min_percentage: int | None = Field(default=None, ge=0, le=100)
+    max_percentage: int | None = Field(default=None, ge=0, le=100)
+    remarks_hint: str | None = Field(default=None, max_length=160)
+    is_passing: bool | None = None
+    sort_order: int | None = Field(default=None, ge=1, le=50)
+
+
+class GradingRuleOut(BaseModel):
+    id: int
+    academic_year_id: int
+    applies_to: GradingScope
+    grade_label: str
+    min_percentage: int
+    max_percentage: int
+    remarks_hint: str
+    is_passing: bool
+    sort_order: int
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class GradingSeedRequest(BaseModel):
+    academic_year_id: int
+
+
+class ExamScheduleCreate(BaseModel):
+    exam_pattern_id: int
+    subject_id: int
+    teacher_id: int | None = None
+    exam_date: date
+    start_time: str = Field(default="09:30", min_length=4, max_length=10)
+    end_time: str = Field(default="11:00", min_length=4, max_length=10)
+    max_marks: int | None = Field(default=None, ge=0, le=1000)
+    passing_marks: int | None = Field(default=None, ge=0, le=1000)
+    room_note: str = Field(default="", max_length=120)
+
+
+class ExamScheduleUpdate(BaseModel):
+    teacher_id: int | None = None
+    clear_teacher: bool = False
+    exam_date: date | None = None
+    start_time: str | None = Field(default=None, min_length=4, max_length=10)
+    end_time: str | None = Field(default=None, min_length=4, max_length=10)
+    max_marks: int | None = Field(default=None, ge=0, le=1000)
+    passing_marks: int | None = Field(default=None, ge=0, le=1000)
+    room_note: str | None = Field(default=None, max_length=120)
+
+
+class ExamScheduleOut(BaseModel):
+    id: int
+    academic_year_id: int
+    exam_pattern_id: int
+    exam_pattern_name: str = ""
+    assessment_type: AssessmentType = "MARKS"
+    is_timetable_published: bool = False
+    classroom_id: int
+    classroom_name: str = ""
+    program_level: str = ""
+    subject_id: int
+    subject_name: str = ""
+    subject_code: str = ""
+    teacher_id: int | None = None
+    teacher_name: str | None = None
+    exam_date: date
+    start_time: str
+    end_time: str
+    max_marks: int
+    passing_marks: int
+    room_note: str
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)

@@ -281,3 +281,64 @@ export interface Subject {
   is_active: boolean;
   created_at: string;
 }
+
+export type GradingScope = "PRIMARY" | "KINDERGARTEN";
+
+export interface ExamPattern {
+  id: number;
+  academic_year_id: number;
+  academic_year_name: string;
+  classroom_id: number;
+  classroom_name: string;
+  program_level: string;
+  name: string;
+  assessment_type: AssessmentType;
+  default_max_marks: number;
+  default_passing_marks: number;
+  weightage_percent: number;
+  start_date: string | null;
+  end_date: string | null;
+  skill_categories: string[];
+  is_active: boolean;
+  is_timetable_published: boolean;
+  timetable_published_at: string | null;
+  scheduled_count: number;
+  created_at: string;
+}
+
+export interface GradingRule {
+  id: number;
+  academic_year_id: number;
+  applies_to: GradingScope;
+  grade_label: string;
+  min_percentage: number;
+  max_percentage: number;
+  remarks_hint: string;
+  is_passing: boolean;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface ExamSchedule {
+  id: number;
+  academic_year_id: number;
+  exam_pattern_id: number;
+  exam_pattern_name: string;
+  assessment_type: AssessmentType;
+  is_timetable_published: boolean;
+  classroom_id: number;
+  classroom_name: string;
+  program_level: string;
+  subject_id: number;
+  subject_name: string;
+  subject_code: string;
+  teacher_id: number | null;
+  teacher_name: string | null;
+  exam_date: string;
+  start_time: string;
+  end_time: string;
+  max_marks: number;
+  passing_marks: number;
+  room_note: string;
+  created_at: string;
+}
