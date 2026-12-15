@@ -23,6 +23,7 @@ from app.models import (
     LeaveRequest,
     ParentFeedback,
     StudentMark,
+    StudentResultSummary,
     Subject,
     TeacherAttendance,
     User,
@@ -72,6 +73,7 @@ def ensure_minimal_admin_and_classrooms(db: Session) -> None:
 
 def reset_to_clean_school(db: Session) -> None:
     """Delete all students, parents, teachers, logs, fees, subjects, feedback, holidays, and enquiries while keeping Admin + classrooms."""
+    db.execute(delete(StudentResultSummary))
     db.execute(delete(StudentMark))
     db.execute(delete(ExamSchedule))
     db.execute(delete(ExamPattern))

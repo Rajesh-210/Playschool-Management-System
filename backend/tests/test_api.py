@@ -57,7 +57,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0009_marks_management"
+        assert version_row[0] == "0010_scorecards_publication"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -1063,6 +1063,190 @@ def test_phase3_marks_entry_and_approval(client: TestClient):
     assert any(b["subject_id"] == pri_sub["id"] and b["approved_count"] >= 1 for b in queue_res.json())
 
 
+def test_phase4_scorecards_and_result_publication(client: TestClient):
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    teacher_headers = _login(client, "ananya.teacher@eduvedha.edu")
+    parent_headers = _login(client, "rajesh.parent@example.com")
+
+    years = client.get("/api/v1/academics/years", headers=admin_headers).json()
+    current_year_id = next(y["id"] for y in years if y["is_current"])
+    patterns = client.get(
+        f"/api/v1/academics/exam-patterns?academic_year_id={current_year_id}",
+        headers=admin_headers,
+    ).json()
+
+    kg_pat = next(p for p in patterns if p["program_level"] == "Playgroup")
+    pri_pat = next(
+        p for p in patterns if p["program_level"] == "5th Std" and p["name"] == "Unit Test 1"
+    )
+
+    kg_class_pre = client.get(
+        f"/api/v1/academics/scorecards/class?academic_year_id={current_year_id}&exam_pattern_id={kg_pat['id']}",
+        headers=admin_headers,
+    ).json()
+    kg_child_id = kg_class_pre["scorecards"][0]["child_id"]
+
+    # 1. Parent blocked from class analytics, remarks, and unpublished scorecard
+    assert (
+        client.get(
+            f"/api/v1/academics/scorecards/class?academic_year_id={current_year_id}&exam_pattern_id={kg_pat['id']}",
+            headers=parent_headers,
+        ).status_code
+        == 403
+    )
+    assert (
+        client.get(
+            f"/api/v1/academics/scorecards/student/{kg_child_id}?academic_year_id={current_year_id}&exam_pattern_id={kg_pat['id']}",
+            headers=parent_headers,
+        ).status_code
+        == 403
+    )
+    my_unpub = client.get(
+        f"/api/v1/academics/scorecards/my-children?academic_year_id={current_year_id}",
+        headers=parent_headers,
+    )
+    assert my_unpub.status_code == 200
+    assert len(my_unpub.json()) == 0
+
+    # Teacher cannot publish results (403) or edit principal_remarks (403)
+    assert (
+        client.post(
+            "/api/v1/academics/scorecards/publish",
+            headers=teacher_headers,
+            json={"academic_year_id": current_year_id, "exam_pattern_id": kg_pat["id"], "published": True},
+        ).status_code
+        == 403
+    )
+
+    # Cannot publish kg_pat while Playgroup marks are still SUBMITTED (not APPROVED)
+    assert (
+        client.post(
+            "/api/v1/academics/scorecards/publish",
+            headers=admin_headers,
+            json={"academic_year_id": current_year_id, "exam_pattern_id": kg_pat["id"], "published": True},
+        ).status_code
+        == 400
+    )
+
+    # 2. Approve Playgroup submitted marks & add Teacher + Principal remarks
+    queue = client.get(
+        f"/api/v1/academics/marks/review-queue?academic_year_id={current_year_id}&exam_pattern_id={kg_pat['id']}",
+        headers=admin_headers,
+    ).json()
+    sub_ids = [mid for b in queue for mid in b["submitted_mark_ids"]]
+    assert len(sub_ids) >= 1
+    assert (
+        client.post(
+            "/api/v1/academics/marks/review",
+            headers=admin_headers,
+            json={"mark_ids": sub_ids, "decision": "APPROVED", "review_note": "Approved for KG report"},
+        ).status_code
+        == 200
+    )
+
+    assert (
+        client.put(
+            "/api/v1/academics/scorecards/remarks",
+            headers=teacher_headers,
+            json={
+                "academic_year_id": current_year_id,
+                "exam_pattern_id": kg_pat["id"],
+                "child_id": kg_child_id,
+                "principal_remarks": "Not allowed by teacher",
+            },
+        ).status_code
+        == 403
+    )
+    t_rem = client.put(
+        "/api/v1/academics/scorecards/remarks",
+        headers=teacher_headers,
+        json={
+            "academic_year_id": current_year_id,
+            "exam_pattern_id": kg_pat["id"],
+            "child_id": kg_child_id,
+            "class_teacher_remarks": "Aadhya participates warmly in rhymes and art!",
+        },
+    )
+    assert t_rem.status_code == 200
+    p_rem = client.put(
+        "/api/v1/academics/scorecards/remarks",
+        headers=admin_headers,
+        json={
+            "academic_year_id": current_year_id,
+            "exam_pattern_id": kg_pat["id"],
+            "child_id": kg_child_id,
+            "principal_remarks": "Wonderful first term progress!",
+        },
+    )
+    assert p_rem.status_code == 200
+
+    # 3. Publish both KG and 5th Std results
+    pub_kg = client.post(
+        "/api/v1/academics/scorecards/publish",
+        headers=admin_headers,
+        json={"academic_year_id": current_year_id, "exam_pattern_id": kg_pat["id"], "published": True},
+    )
+    assert pub_kg.status_code == 200
+    assert pub_kg.json()["is_result_published"] is True
+
+    pub_5th = client.post(
+        "/api/v1/academics/scorecards/publish",
+        headers=admin_headers,
+        json={"academic_year_id": current_year_id, "exam_pattern_id": pri_pat["id"], "published": True},
+    )
+    assert pub_5th.status_code == 200
+    class_5_data = pub_5th.json()
+    assert class_5_data["is_result_published"] is True
+    assert class_5_data["class_average_percentage"] == 96.0
+    assert class_5_data["pass_percentage"] == 100.0
+    arjun_sc = class_5_data["scorecards"][0]
+    assert arjun_sc["overall_grade"] == "A+"
+    assert arjun_sc["result_status"] == "PASS"
+
+    # 4. Parent views published scorecard ONLY for own child, blocked from 5th Std child
+    my_pub = client.get(
+        f"/api/v1/academics/scorecards/my-children?academic_year_id={current_year_id}",
+        headers=parent_headers,
+    )
+    assert my_pub.status_code == 200
+    cards = my_pub.json()
+    assert len(cards) >= 1
+    assert any(
+        c["child_id"] == kg_child_id
+        and c["school_name"] == "Edu Vedha International Play School"
+        and c["overall_grade"] == "Excellent"
+        and c["class_teacher_remarks"] == "Aadhya participates warmly in rhymes and art!"
+        and c["principal_remarks"] == "Wonderful first term progress!"
+        for c in cards
+    )
+
+    other_parent_headers = _login(client, "sneha.parent@example.com")
+    assert (
+        client.get(
+            f"/api/v1/academics/scorecards/student/{arjun_sc['child_id']}?academic_year_id={current_year_id}&exam_pattern_id={pri_pat['id']}",
+            headers=other_parent_headers,
+        ).status_code
+        == 403
+    )
+
+    # Unpublishing hides scorecards from parent again
+    for pat_id in (kg_pat["id"], pri_pat["id"]):
+        assert (
+            client.post(
+                "/api/v1/academics/scorecards/publish",
+                headers=admin_headers,
+                json={"academic_year_id": current_year_id, "exam_pattern_id": pat_id, "published": False},
+            ).status_code
+            == 200
+        )
+    my_after_unpub = client.get(
+        f"/api/v1/academics/scorecards/my-children?academic_year_id={current_year_id}",
+        headers=parent_headers,
+    )
+    assert my_after_unpub.status_code == 200
+    assert len(my_after_unpub.json()) == 0
+
+
 def test_public_enquiry_conversion_and_user_management(client: TestClient):
     enq_res = client.post(
         "/api/v1/enquiries",
@@ -1237,6 +1421,7 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
             Holiday,
             ParentFeedback,
             StudentMark,
+            StudentResultSummary,
             Subject,
             TeacherAttendance,
             User,
@@ -1245,6 +1430,7 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
 
         reset_to_clean_school(db)
         assert db.scalar(select(Child.id).limit(1)) is None
+        assert db.scalar(select(StudentResultSummary.id).limit(1)) is None
         assert db.scalar(select(StudentMark.id).limit(1)) is None
         assert db.scalar(select(ExamSchedule.id).limit(1)) is None
         assert db.scalar(select(ExamPattern.id).limit(1)) is None

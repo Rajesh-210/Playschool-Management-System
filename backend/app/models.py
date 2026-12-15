@@ -360,6 +360,8 @@ class ExamPattern(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_timetable_published: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     timetable_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    is_result_published: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    result_published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     academic_year: Mapped["AcademicYear"] = relationship("AcademicYear", back_populates="exam_patterns")
@@ -492,4 +494,46 @@ class StudentMark(Base):
     entered_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[entered_by])
     updated_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[updated_by])
     reviewed_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[reviewed_by])
+
+
+class StudentResultSummary(Base):
+    """Per-student examination result publication status and overall Class Teacher / Principal remarks."""
+
+    __tablename__ = "student_result_summaries"
+    __table_args__ = (
+        UniqueConstraint(
+            "academic_year_id",
+            "exam_pattern_id",
+            "child_id",
+            name="uq_result_summary_year_exam_child",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    academic_year_id: Mapped[int] = mapped_column(
+        ForeignKey("academic_years.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    exam_pattern_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_patterns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    classroom_id: Mapped[int] = mapped_column(
+        ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    child_id: Mapped[int] = mapped_column(
+        ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    class_teacher_remarks: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    principal_remarks: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    published_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+    child: Mapped["Child"] = relationship("Child")
+    exam_pattern: Mapped["ExamPattern"] = relationship("ExamPattern")
+    published_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[published_by])
+    updated_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[updated_by])
 

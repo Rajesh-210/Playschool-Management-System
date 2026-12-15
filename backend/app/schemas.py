@@ -650,6 +650,8 @@ class ExamPatternOut(BaseModel):
     is_active: bool
     is_timetable_published: bool
     timetable_published_at: datetime | None = None
+    is_result_published: bool = False
+    result_published_at: datetime | None = None
     scheduled_count: int = 0
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
@@ -871,3 +873,109 @@ class MarkReviewBatchOut(BaseModel):
     submitted_mark_ids: list[int]
     entered_by_names: list[str]
     last_updated_at: datetime | None = None
+
+
+class ScorecardSubjectLine(BaseModel):
+    subject_id: int
+    subject_name: str
+    subject_code: str
+    assessment_type: AssessmentType
+    attendance_status: MarkAttendanceStatus = "PRESENT"
+    max_marks: int = 0
+    passing_marks: int = 0
+    marks_obtained: float | None = None
+    percentage: float | None = None
+    grade: str = ""
+    passed: bool | None = None
+    skill_grade: str = ""
+    skill_ratings: dict[str, str] = Field(default_factory=dict)
+    teacher_remarks: str = ""
+    status: MarkWorkflowStatus = "DRAFT"
+
+
+class StudentScorecardOut(BaseModel):
+    school_name: str = "Edu Vedha International Play School"
+    school_address: str = "Sama Nagar, Saheb Nagar, Kalan, Vanasthalipuram, Hyderabad-500070, Telangana"
+    school_phones: list[str] = Field(default_factory=lambda: ["9666464601", "9666464689"])
+    academic_year_id: int
+    academic_year_name: str
+    exam_pattern_id: int
+    exam_pattern_name: str
+    assessment_type: AssessmentType
+    weightage_percent: int
+    classroom_id: int
+    classroom_name: str
+    program_level: str
+    child_id: int
+    child_name: str
+    admission_no: str
+    roll_no: int
+    date_of_birth: date
+    parent_name: str
+    subjects: list[ScorecardSubjectLine]
+    total_max_marks: int = 0
+    total_marks_obtained: float = 0.0
+    overall_percentage: float | None = None
+    overall_grade: str = ""
+    grade_remarks_hint: str = ""
+    result_status: str = "PENDING"  # PASS, NEEDS_IMPROVEMENT, COMPLETED, PENDING
+    skill_summary: dict[str, int] = Field(default_factory=dict)
+    class_teacher_name: str = ""
+    class_teacher_remarks: str = ""
+    principal_name: str = "School Principal"
+    principal_remarks: str = ""
+    is_published: bool = False
+    published_at: datetime | None = None
+
+
+class SubjectPerformanceOut(BaseModel):
+    subject_id: int
+    subject_name: str
+    subject_code: str
+    assessment_type: AssessmentType
+    entered_count: int
+    max_marks: int
+    average_marks: float | None = None
+    highest_marks: float | None = None
+    pass_count: int = 0
+    pass_percentage: float | None = None
+    grade_distribution: dict[str, int] = Field(default_factory=dict)
+
+
+class ClassScorecardOverviewOut(BaseModel):
+    academic_year_id: int
+    academic_year_name: str
+    exam_pattern_id: int
+    exam_pattern_name: str
+    assessment_type: AssessmentType
+    classroom_id: int
+    classroom_name: str
+    program_level: str
+    is_result_published: bool
+    result_published_at: datetime | None = None
+    total_students: int
+    evaluated_students: int
+    published_students: int
+    passed_students: int
+    pass_percentage: float | None = None
+    class_average_percentage: float | None = None
+    highest_percentage: float | None = None
+    ready_to_publish: bool = False
+    pending_review_count: int = 0
+    subject_analytics: list[SubjectPerformanceOut]
+    scorecards: list[StudentScorecardOut]
+
+
+class ResultRemarksUpdateRequest(BaseModel):
+    academic_year_id: int
+    exam_pattern_id: int
+    child_id: int
+    class_teacher_remarks: str | None = Field(default=None, max_length=600)
+    principal_remarks: str | None = Field(default=None, max_length=600)
+
+
+class ResultPublishRequest(BaseModel):
+    academic_year_id: int
+    exam_pattern_id: int
+    published: bool = True
+    allow_partial: bool = False

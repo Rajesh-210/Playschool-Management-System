@@ -302,6 +302,8 @@ export interface ExamPattern {
   is_active: boolean;
   is_timetable_published: boolean;
   timetable_published_at: string | null;
+  is_result_published?: boolean;
+  result_published_at?: string | null;
   scheduled_count: number;
   created_at: string;
 }
@@ -423,4 +425,95 @@ export interface MarkReviewBatch {
   submitted_mark_ids: number[];
   entered_by_names: string[];
   last_updated_at: string | null;
+}
+
+export interface ScorecardSubjectLine {
+  subject_id: number;
+  subject_name: string;
+  subject_code: string;
+  assessment_type: AssessmentType;
+  attendance_status: MarkAttendanceStatus;
+  max_marks: number;
+  passing_marks: number;
+  marks_obtained: number | null;
+  percentage: number | null;
+  grade: string;
+  passed: boolean | null;
+  skill_grade: string;
+  skill_ratings: Record<string, string>;
+  teacher_remarks: string;
+  status: MarkWorkflowStatus;
+}
+
+export interface StudentScorecard {
+  school_name: string;
+  school_address: string;
+  school_phones: string[];
+  academic_year_id: number;
+  academic_year_name: string;
+  exam_pattern_id: number;
+  exam_pattern_name: string;
+  assessment_type: AssessmentType;
+  weightage_percent: number;
+  classroom_id: number;
+  classroom_name: string;
+  program_level: string;
+  child_id: number;
+  child_name: string;
+  admission_no: string;
+  roll_no: number;
+  date_of_birth: string;
+  parent_name: string;
+  subjects: ScorecardSubjectLine[];
+  total_max_marks: number;
+  total_marks_obtained: number;
+  overall_percentage: number | null;
+  overall_grade: string;
+  grade_remarks_hint: string;
+  result_status: string;
+  skill_summary: Record<string, number>;
+  class_teacher_name: string;
+  class_teacher_remarks: string;
+  principal_name: string;
+  principal_remarks: string;
+  is_published: boolean;
+  published_at: string | null;
+}
+
+export interface SubjectPerformance {
+  subject_id: number;
+  subject_name: string;
+  subject_code: string;
+  assessment_type: AssessmentType;
+  entered_count: number;
+  max_marks: number;
+  average_marks: number | null;
+  highest_marks: number | null;
+  pass_count: number;
+  pass_percentage: number | null;
+  grade_distribution: Record<string, number>;
+}
+
+export interface ClassScorecardOverview {
+  academic_year_id: number;
+  academic_year_name: string;
+  exam_pattern_id: number;
+  exam_pattern_name: string;
+  assessment_type: AssessmentType;
+  classroom_id: number;
+  classroom_name: string;
+  program_level: string;
+  is_result_published: boolean;
+  result_published_at: string | null;
+  total_students: number;
+  evaluated_students: number;
+  published_students: number;
+  passed_students: number;
+  pass_percentage: number | null;
+  class_average_percentage: number | null;
+  highest_percentage: number | null;
+  ready_to_publish: boolean;
+  pending_review_count: number;
+  subject_analytics: SubjectPerformance[];
+  scorecards: StudentScorecard[];
 }

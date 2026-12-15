@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
+  FileBadge2,
   GraduationCap,
   Pencil,
   Plus,
@@ -23,6 +24,7 @@ import {
   GradingCriteriaSection,
 } from "../components/ExamSetupPanels";
 import { MarksEntryPanel } from "../components/MarksEntryPanel";
+import { ScorecardsPanel } from "../components/ScorecardsPanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
@@ -39,7 +41,7 @@ import type {
 } from "../types";
 
 const KINDERGARTEN_LEVELS = new Set(["Playgroup", "Nursery", "LKG", "UKG"]);
-type AcademicSubTab = "subjects" | "patterns" | "grading" | "timetable" | "marks";
+type AcademicSubTab = "subjects" | "patterns" | "grading" | "timetable" | "marks" | "scorecards";
 
 export const AcademicsPage: React.FC = () => {
   const { user } = useAuth();
@@ -347,7 +349,7 @@ export const AcademicsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeroBanner
-        eyebrow="Academics & Examinations · Phase 1–3"
+        eyebrow="Academics & Examinations · Phase 1–4"
         title={
           isAdmin
             ? "Academic Foundation & Exam Setup"
@@ -533,6 +535,12 @@ export const AcademicsPage: React.FC = () => {
                   },
                 ]
               : []),
+            {
+              id: "scorecards" as const,
+              label: isAdmin ? "Scorecards & Publish" : "Scorecards",
+              icon: FileBadge2,
+              count: patterns.filter((p) => p.is_result_published).length,
+            },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -559,6 +567,19 @@ export const AcademicsPage: React.FC = () => {
           );
         })}
       </div>
+
+      {subTab === "scorecards" && user && (
+        <ScorecardsPanel
+          role={user.role}
+          selectedYearId={selectedYearId}
+          selectedYearName={selectedYear?.name || "2026-27"}
+          classrooms={classrooms}
+          patterns={patterns}
+          onRefreshParentData={() => loadYearData(selectedYearId, showInactive)}
+          onError={setError}
+          onNotice={setNotice}
+        />
+      )}
 
       {subTab === "marks" && isStaff && (
         <MarksEntryPanel

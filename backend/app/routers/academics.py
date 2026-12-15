@@ -555,6 +555,8 @@ def _to_pattern_out(pattern: ExamPattern) -> ExamPatternOut:
         is_active=pattern.is_active,
         is_timetable_published=pattern.is_timetable_published,
         timetable_published_at=pattern.timetable_published_at,
+        is_result_published=pattern.is_result_published,
+        result_published_at=pattern.result_published_at,
         scheduled_count=len(pattern.schedules or []),
         created_at=pattern.created_at,
     )
