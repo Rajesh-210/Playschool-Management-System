@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CalendarRange,
   CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
   GraduationCap,
   Pencil,
@@ -21,6 +22,7 @@ import {
   ExamTimetableSection,
   GradingCriteriaSection,
 } from "../components/ExamSetupPanels";
+import { MarksEntryPanel } from "../components/MarksEntryPanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
@@ -31,16 +33,18 @@ import type {
   ExamPattern,
   ExamSchedule,
   GradingRule,
+  MarkReviewBatch,
   Subject,
   User,
 } from "../types";
 
 const KINDERGARTEN_LEVELS = new Set(["Playgroup", "Nursery", "LKG", "UKG"]);
-type AcademicSubTab = "subjects" | "patterns" | "grading" | "timetable";
+type AcademicSubTab = "subjects" | "patterns" | "grading" | "timetable" | "marks";
 
 export const AcademicsPage: React.FC = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
+  const isStaff = user?.role === "ADMIN" || user?.role === "TEACHER";
 
   const [years, setYears] = useState<AcademicYear[]>([]);
   const [selectedYearId, setSelectedYearId] = useState<number>(0);
@@ -50,6 +54,7 @@ export const AcademicsPage: React.FC = () => {
   const [patterns, setPatterns] = useState<ExamPattern[]>([]);
   const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
   const [schedules, setSchedules] = useState<ExamSchedule[]>([]);
+  const [reviewQueue, setReviewQueue] = useState<MarkReviewBatch[]>([]);
   const [subTab, setSubTab] = useState<AcademicSubTab>("subjects");
 
   const [classFilter, setClassFilter] = useState<string>("ALL");
@@ -123,7 +128,7 @@ export const AcademicsPage: React.FC = () => {
 
   const loadYearData = async (yearId: number, includeInact = showInactive) => {
     if (!yearId) return;
-    const [subList, patList, gradeList, schedList] = await Promise.all([
+    const [subList, patList, gradeList, schedList, queueList] = await Promise.all([
       apiRequest<Subject[]>(
         `/academics/subjects?academic_year_id=${yearId}&include_inactive=${includeInact}`
       ),
@@ -132,11 +137,15 @@ export const AcademicsPage: React.FC = () => {
       ),
       apiRequest<GradingRule[]>(`/academics/grading-rules?academic_year_id=${yearId}`),
       apiRequest<ExamSchedule[]>(`/academics/schedules?academic_year_id=${yearId}`),
+      isStaff
+        ? apiRequest<MarkReviewBatch[]>(`/academics/marks/review-queue?academic_year_id=${yearId}`)
+        : Promise.resolve([]),
     ]);
     setSubjects(subList);
     setPatterns(patList);
     setGradingRules(gradeList);
     setSchedules(schedList);
+    setReviewQueue(queueList);
   };
 
   useEffect(() => {
@@ -338,7 +347,7 @@ export const AcademicsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeroBanner
-        eyebrow="Academics & Examinations · Phase 1 & 2"
+        eyebrow="Academics & Examinations · Phase 1–3"
         title={
           isAdmin
             ? "Academic Foundation & Exam Setup"
@@ -514,6 +523,16 @@ export const AcademicsPage: React.FC = () => {
             { id: "patterns", label: "Exam Patterns", icon: ClipboardList, count: patterns.length },
             { id: "grading", label: "Grading Criteria", icon: Award, count: gradingRules.length },
             { id: "timetable", label: "Exam Timetable", icon: CalendarClock, count: schedules.length },
+            ...(isStaff
+              ? [
+                  {
+                    id: "marks" as const,
+                    label: isAdmin ? "Marks Entry & Approval" : "Marks Entry",
+                    icon: ClipboardCheck,
+                    count: reviewQueue.reduce((acc, b) => acc + b.submitted_count, 0),
+                  },
+                ]
+              : []),
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -540,6 +559,22 @@ export const AcademicsPage: React.FC = () => {
           );
         })}
       </div>
+
+      {subTab === "marks" && isStaff && (
+        <MarksEntryPanel
+          isAdmin={isAdmin}
+          selectedYearId={selectedYearId}
+          selectedYearName={selectedYear?.name || "2026-27"}
+          classrooms={classrooms}
+          subjects={subjects}
+          patterns={patterns}
+          gradingRules={gradingRules}
+          reviewQueue={reviewQueue}
+          onRefreshQueue={() => loadYearData(selectedYearId, showInactive)}
+          onError={setError}
+          onNotice={setNotice}
+        />
+      )}
 
       {subTab === "patterns" && (
         <ExamPatternsSection

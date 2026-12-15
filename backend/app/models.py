@@ -428,3 +428,68 @@ class ExamSchedule(Base):
     subject: Mapped["Subject"] = relationship("Subject")
     teacher: Mapped["User | None"] = relationship("User")
 
+
+class StudentMark(Base):
+    """Subject-wise marks (Primary) or skill/grade assessments (Kindergarten) with approval audit trail."""
+
+    __tablename__ = "student_marks"
+    __table_args__ = (
+        UniqueConstraint(
+            "academic_year_id",
+            "exam_pattern_id",
+            "subject_id",
+            "child_id",
+            name="uq_student_mark_year_exam_sub_child",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    academic_year_id: Mapped[int] = mapped_column(
+        ForeignKey("academic_years.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    exam_pattern_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_patterns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    classroom_id: Mapped[int] = mapped_column(
+        ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    subject_id: Mapped[int] = mapped_column(
+        ForeignKey("subjects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    child_id: Mapped[int] = mapped_column(
+        ForeignKey("children.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    assessment_type: Mapped[str] = mapped_column(String(20), nullable=False, default="MARKS")
+    attendance_status: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="PRESENT"
+    )  # PRESENT, AB, NA
+    marks_obtained: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
+    max_marks: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    passing_marks: Mapped[int] = mapped_column(Integer, nullable=False, default=35)
+    skill_grade: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    skill_ratings_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    computed_grade: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    teacher_remarks: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="DRAFT", index=True
+    )  # DRAFT, SUBMITTED, APPROVED, REJECTED, PUBLISHED
+    review_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    entered_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+    academic_year: Mapped["AcademicYear"] = relationship("AcademicYear")
+    exam_pattern: Mapped["ExamPattern"] = relationship("ExamPattern")
+    classroom: Mapped["Classroom"] = relationship("Classroom")
+    subject: Mapped["Subject"] = relationship("Subject")
+    child: Mapped["Child"] = relationship("Child")
+    entered_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[entered_by])
+    updated_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[updated_by])
+    reviewed_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[reviewed_by])
+

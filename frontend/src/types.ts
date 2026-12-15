@@ -342,3 +342,85 @@ export interface ExamSchedule {
   room_note: string;
   created_at: string;
 }
+
+export type MarkAttendanceStatus = "PRESENT" | "AB" | "NA";
+export type MarkWorkflowStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED" | "PUBLISHED";
+
+export interface StudentMarkEntry {
+  id: number | null;
+  academic_year_id: number;
+  exam_pattern_id: number;
+  exam_pattern_name: string;
+  classroom_id: number;
+  classroom_name: string;
+  program_level: string;
+  subject_id: number;
+  subject_name: string;
+  subject_code: string;
+  child_id: number;
+  child_name: string;
+  admission_no: string;
+  assessment_type: AssessmentType;
+  attendance_status: MarkAttendanceStatus;
+  marks_obtained: number | null;
+  max_marks: number;
+  passing_marks: number;
+  percentage: number | null;
+  is_passed: boolean | null;
+  skill_grade: string;
+  skill_ratings: Record<string, string>;
+  computed_grade: string;
+  teacher_remarks: string;
+  status: MarkWorkflowStatus;
+  review_note: string;
+  entered_by: number | null;
+  entered_by_name: string | null;
+  updated_by: number | null;
+  updated_by_name: string | null;
+  reviewed_by: number | null;
+  reviewed_by_name: string | null;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+  updated_at: string | null;
+}
+
+export interface MarkSheet {
+  academic_year_id: number;
+  exam_pattern_id: number;
+  exam_pattern_name: string;
+  classroom_id: number;
+  classroom_name: string;
+  program_level: string;
+  subject_id: number;
+  subject_name: string;
+  subject_code: string;
+  assessment_type: AssessmentType;
+  max_marks: number;
+  passing_marks: number;
+  skill_categories: string[];
+  rows: StudentMarkEntry[];
+}
+
+export interface MarkReviewBatch {
+  academic_year_id: number;
+  exam_pattern_id: number;
+  exam_pattern_name: string;
+  classroom_id: number;
+  classroom_name: string;
+  program_level: string;
+  subject_id: number;
+  subject_name: string;
+  subject_code: string;
+  assessment_type: AssessmentType;
+  total_students: number;
+  entered_count: number;
+  draft_count: number;
+  submitted_count: number;
+  approved_count: number;
+  rejected_count: number;
+  published_count: number;
+  mark_ids: number[];
+  submitted_mark_ids: number[];
+  entered_by_names: string[];
+  last_updated_at: string | null;
+}

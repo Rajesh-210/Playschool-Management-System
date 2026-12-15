@@ -24,6 +24,7 @@ from app.routers import (
     fees,
     holidays,
     leaves,
+    marks,
     teacher_attendance,
     users,
 )
@@ -126,3 +127,4 @@ app.include_router(feedback.router, prefix=api_prefix)
 app.include_router(teacher_attendance.router, prefix=api_prefix)
 app.include_router(holidays.router, prefix=api_prefix)
 app.include_router(academics.router, prefix=api_prefix)
+app.include_router(marks.router, prefix=api_prefix)

@@ -57,7 +57,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0008_exam_setup"
+        assert version_row[0] == "0009_marks_management"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -787,6 +787,282 @@ def test_phase2_exam_patterns_grading_and_schedules(client: TestClient):
     assert bad_time.status_code == 400
 
 
+def test_phase3_marks_entry_and_approval(client: TestClient):
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    teacher_headers = _login(client, "ananya.teacher@eduvedha.edu")
+    parent_headers = _login(client, "rajesh.parent@example.com")
+
+    years = client.get("/api/v1/academics/years", headers=admin_headers).json()
+    current_year_id = next(y["id"] for y in years if y["is_current"])
+
+    patterns = client.get(
+        f"/api/v1/academics/exam-patterns?academic_year_id={current_year_id}",
+        headers=admin_headers,
+    ).json()
+    subjects = client.get(
+        f"/api/v1/academics/subjects?academic_year_id={current_year_id}",
+        headers=admin_headers,
+    ).json()
+
+    kg_pat = next(p for p in patterns if p["program_level"] == "Playgroup")
+    kg_sub = next(s for s in subjects if s["classroom_id"] == kg_pat["classroom_id"])
+    pri_pat = next(
+        p for p in patterns if p["program_level"] == "5th Std" and p["name"] == "Unit Test 1"
+    )
+    pri_sub = next(
+        s for s in subjects if s["classroom_id"] == pri_pat["classroom_id"] and s["name"] == "English"
+    )
+
+    # 1. Parent is strictly blocked from marks-entry endpoints (403)
+    assert (
+        client.get(
+            f"/api/v1/academics/marks/sheet?academic_year_id={current_year_id}&exam_pattern_id={kg_pat['id']}&subject_id={kg_sub['id']}",
+            headers=parent_headers,
+        ).status_code
+        == 403
+    )
+    assert (
+        client.get(
+            f"/api/v1/academics/marks/review-queue?academic_year_id={current_year_id}",
+            headers=parent_headers,
+        ).status_code
+        == 403
+    )
+
+    # 2. Teacher cannot access unassigned 5th Std subject until assigned
+    assert (
+        client.get(
+            f"/api/v1/academics/marks/sheet?academic_year_id={current_year_id}&exam_pattern_id={pri_pat['id']}&subject_id={pri_sub['id']}",
+            headers=teacher_headers,
+        ).status_code
+        == 403
+    )
+
+    teachers = client.get("/api/v1/users?role=TEACHER", headers=admin_headers).json()
+    ananya_id = next(t["id"] for t in teachers if t["email"] == "ananya.teacher@eduvedha.edu")
+    assert (
+        client.patch(
+            f"/api/v1/academics/subjects/{pri_sub['id']}",
+            headers=admin_headers,
+            json={"teacher_id": ananya_id},
+        ).status_code
+        == 200
+    )
+
+    # Enroll an active student into 5th Std so sheet has a student
+    stu_5 = client.post(
+        "/api/v1/children",
+        headers=admin_headers,
+        json={
+            "first_name": "Arjun",
+            "last_name": "Verma",
+            "date_of_birth": "2016-06-15",
+            "gender": "Male",
+            "emergency_contact_name": "Sunita Verma",
+            "emergency_contact_phone": "9848011223",
+            "authorized_pickup_persons": "Mother",
+            "parent_id": 4,
+            "classroom_id": pri_pat["classroom_id"],
+        },
+    )
+    assert stu_5.status_code == 201
+    child_5_id = stu_5.json()["id"]
+
+    # 3. Teacher loads 5th Std marks sheet (max_marks=25 from Unit Test 1)
+    sheet_res = client.get(
+        f"/api/v1/academics/marks/sheet?academic_year_id={current_year_id}&exam_pattern_id={pri_pat['id']}&subject_id={pri_sub['id']}",
+        headers=teacher_headers,
+    )
+    assert sheet_res.status_code == 200
+    sheet_data = sheet_res.json()
+    assert sheet_data["max_marks"] == 25
+    assert any(r["child_id"] == child_5_id for r in sheet_data["rows"])
+
+    # Validation: negative marks and > max_marks rejected (400)
+    assert (
+        client.post(
+            "/api/v1/academics/marks/bulk",
+            headers=teacher_headers,
+            json={
+                "academic_year_id": current_year_id,
+                "exam_pattern_id": pri_pat["id"],
+                "subject_id": pri_sub["id"],
+                "action": "DRAFT",
+                "entries": [{"child_id": child_5_id, "attendance_status": "PRESENT", "marks_obtained": -1}],
+            },
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/v1/academics/marks/bulk",
+            headers=teacher_headers,
+            json={
+                "academic_year_id": current_year_id,
+                "exam_pattern_id": pri_pat["id"],
+                "subject_id": pri_sub["id"],
+                "action": "DRAFT",
+                "entries": [{"child_id": child_5_id, "attendance_status": "PRESENT", "marks_obtained": 30}],
+            },
+        ).status_code
+        == 400
+    )
+
+    # 4. Save Draft -> Submit -> Teacher cannot approve or edit Submitted marks
+    draft_res = client.post(
+        "/api/v1/academics/marks/bulk",
+        headers=teacher_headers,
+        json={
+            "academic_year_id": current_year_id,
+            "exam_pattern_id": pri_pat["id"],
+            "subject_id": pri_sub["id"],
+            "action": "DRAFT",
+            "entries": [
+                {
+                    "child_id": child_5_id,
+                    "attendance_status": "PRESENT",
+                    "marks_obtained": 23,
+                    "teacher_remarks": "Strong comprehension",
+                }
+            ],
+        },
+    )
+    assert draft_res.status_code == 200
+    assert draft_res.json()[0]["status"] == "DRAFT"
+    assert draft_res.json()[0]["computed_grade"] == "A+"
+
+    sub_res = client.post(
+        "/api/v1/academics/marks/bulk",
+        headers=teacher_headers,
+        json={
+            "academic_year_id": current_year_id,
+            "exam_pattern_id": pri_pat["id"],
+            "subject_id": pri_sub["id"],
+            "action": "SUBMIT",
+            "entries": [
+                {
+                    "child_id": child_5_id,
+                    "attendance_status": "PRESENT",
+                    "marks_obtained": 23,
+                    "teacher_remarks": "Submitted for approval",
+                }
+            ],
+        },
+    )
+    assert sub_res.status_code == 200
+    mark_id = sub_res.json()[0]["id"]
+    assert sub_res.json()[0]["status"] == "SUBMITTED"
+
+    # Teacher blocked from editing SUBMITTED mark or calling /review
+    assert (
+        client.patch(
+            f"/api/v1/academics/marks/{mark_id}",
+            headers=teacher_headers,
+            json={"marks_obtained": 24},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/v1/academics/marks/review",
+            headers=teacher_headers,
+            json={"mark_ids": [mark_id], "decision": "APPROVED"},
+        ).status_code
+        == 403
+    )
+
+    # 5. Admin rejects (requires note) -> Teacher corrects -> Admin approves
+    assert (
+        client.post(
+            "/api/v1/academics/marks/review",
+            headers=admin_headers,
+            json={"mark_ids": [mark_id], "decision": "REJECTED", "review_note": ""},
+        ).status_code
+        == 400
+    )
+    rej_res = client.post(
+        "/api/v1/academics/marks/review",
+        headers=admin_headers,
+        json={
+            "mark_ids": [mark_id],
+            "decision": "REJECTED",
+            "review_note": "Recheck question 2 marks",
+        },
+    )
+    assert rej_res.status_code == 200
+    assert rej_res.json()[0]["status"] == "REJECTED"
+
+    # Teacher edits rejected mark and re-submits
+    fix_res = client.post(
+        "/api/v1/academics/marks/bulk",
+        headers=teacher_headers,
+        json={
+            "academic_year_id": current_year_id,
+            "exam_pattern_id": pri_pat["id"],
+            "subject_id": pri_sub["id"],
+            "action": "SUBMIT",
+            "entries": [
+                {
+                    "child_id": child_5_id,
+                    "attendance_status": "PRESENT",
+                    "marks_obtained": 24,
+                    "teacher_remarks": "Verified Q2 total",
+                }
+            ],
+        },
+    )
+    assert fix_res.status_code == 200
+    assert fix_res.json()[0]["marks_obtained"] == 24.0
+    assert fix_res.json()[0]["status"] == "SUBMITTED"
+
+    app_res = client.post(
+        "/api/v1/academics/marks/review",
+        headers=admin_headers,
+        json={"mark_ids": [mark_id], "decision": "APPROVED", "review_note": "Verified & approved"},
+    )
+    assert app_res.status_code == 200
+    assert app_res.json()[0]["status"] == "APPROVED"
+
+    # 6. Kindergarten GRADE_SKILL + AB/NA support (Playgroup)
+    kg_sheet = client.get(
+        f"/api/v1/academics/marks/sheet?academic_year_id={current_year_id}&exam_pattern_id={kg_pat['id']}&subject_id={kg_sub['id']}",
+        headers=teacher_headers,
+    ).json()
+    kg_child_ids = [r["child_id"] for r in kg_sheet["rows"]]
+    assert len(kg_child_ids) >= 1
+    kg_entries = [
+        {
+            "child_id": kg_child_ids[0],
+            "attendance_status": "PRESENT",
+            "skill_grade": "Excellent",
+            "skill_ratings": {"Oral Assessment": "Excellent", "Rhymes & Recitation": "Very Good"},
+            "teacher_remarks": "Joyful classroom participation",
+        }
+    ]
+    for extra_id in kg_child_ids[1:]:
+        kg_entries.append({"child_id": extra_id, "attendance_status": "AB", "teacher_remarks": "On leave"})
+    kg_save = client.post(
+        "/api/v1/academics/marks/bulk",
+        headers=teacher_headers,
+        json={
+            "academic_year_id": current_year_id,
+            "exam_pattern_id": kg_pat["id"],
+            "subject_id": kg_sub["id"],
+            "action": "SUBMIT",
+            "entries": kg_entries,
+        },
+    )
+    assert kg_save.status_code == 200
+    assert kg_save.json()[0]["skill_grade"] == "Excellent"
+
+    queue_res = client.get(
+        f"/api/v1/academics/marks/review-queue?academic_year_id={current_year_id}",
+        headers=admin_headers,
+    )
+    assert queue_res.status_code == 200
+    assert any(b["subject_id"] == pri_sub["id"] and b["approved_count"] >= 1 for b in queue_res.json())
+
+
 def test_public_enquiry_conversion_and_user_management(client: TestClient):
     enq_res = client.post(
         "/api/v1/enquiries",
@@ -960,6 +1236,7 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
             GradingRule,
             Holiday,
             ParentFeedback,
+            StudentMark,
             Subject,
             TeacherAttendance,
             User,
@@ -968,6 +1245,7 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
 
         reset_to_clean_school(db)
         assert db.scalar(select(Child.id).limit(1)) is None
+        assert db.scalar(select(StudentMark.id).limit(1)) is None
         assert db.scalar(select(ExamSchedule.id).limit(1)) is None
         assert db.scalar(select(ExamPattern.id).limit(1)) is None
         assert db.scalar(select(GradingRule.id).limit(1)) is None

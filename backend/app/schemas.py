@@ -755,3 +755,119 @@ class ExamScheduleOut(BaseModel):
     room_note: str
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
+
+
+MarkAttendanceStatus = Literal["PRESENT", "AB", "NA"]
+MarkWorkflowStatus = Literal["DRAFT", "SUBMITTED", "APPROVED", "REJECTED", "PUBLISHED"]
+MarkActionMode = Literal["DRAFT", "SUBMIT", "APPROVE"]
+
+
+class StudentMarkEntryItem(BaseModel):
+    child_id: int
+    attendance_status: MarkAttendanceStatus = "PRESENT"
+    marks_obtained: float | None = None
+    skill_grade: str = Field(default="", max_length=40)
+    skill_ratings: dict[str, str] = Field(default_factory=dict)
+    teacher_remarks: str = Field(default="", max_length=500)
+
+
+class StudentMarkBulkSaveRequest(BaseModel):
+    academic_year_id: int
+    exam_pattern_id: int
+    subject_id: int
+    action: MarkActionMode = "DRAFT"
+    entries: list[StudentMarkEntryItem] = Field(min_length=1)
+
+
+class StudentMarkReviewRequest(BaseModel):
+    mark_ids: list[int] = Field(min_length=1)
+    decision: Literal["APPROVED", "REJECTED"]
+    review_note: str = Field(default="", max_length=400)
+
+
+class StudentMarkSingleUpdate(BaseModel):
+    attendance_status: MarkAttendanceStatus | None = None
+    marks_obtained: float | None = None
+    skill_grade: str | None = Field(default=None, max_length=40)
+    skill_ratings: dict[str, str] | None = None
+    teacher_remarks: str | None = Field(default=None, max_length=500)
+
+
+class StudentMarkOut(BaseModel):
+    id: int | None = None
+    academic_year_id: int
+    exam_pattern_id: int
+    exam_pattern_name: str = ""
+    classroom_id: int
+    classroom_name: str = ""
+    program_level: str = ""
+    subject_id: int
+    subject_name: str = ""
+    subject_code: str = ""
+    child_id: int
+    child_name: str = ""
+    admission_no: str = ""
+    assessment_type: AssessmentType
+    attendance_status: MarkAttendanceStatus = "PRESENT"
+    marks_obtained: float | None = None
+    max_marks: int = 100
+    passing_marks: int = 35
+    percentage: float | None = None
+    is_passed: bool | None = None
+    skill_grade: str = ""
+    skill_ratings: dict[str, str] = Field(default_factory=dict)
+    computed_grade: str = ""
+    teacher_remarks: str = ""
+    status: MarkWorkflowStatus = "DRAFT"
+    review_note: str = ""
+    entered_by: int | None = None
+    entered_by_name: str | None = None
+    updated_by: int | None = None
+    updated_by_name: str | None = None
+    reviewed_by: int | None = None
+    reviewed_by_name: str | None = None
+    submitted_at: datetime | None = None
+    reviewed_at: datetime | None = None
+    updated_at: datetime | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MarkSheetOut(BaseModel):
+    academic_year_id: int
+    exam_pattern_id: int
+    exam_pattern_name: str
+    classroom_id: int
+    classroom_name: str
+    program_level: str
+    subject_id: int
+    subject_name: str
+    subject_code: str
+    assessment_type: AssessmentType
+    max_marks: int
+    passing_marks: int
+    skill_categories: list[str] = Field(default_factory=list)
+    rows: list[StudentMarkOut]
+
+
+class MarkReviewBatchOut(BaseModel):
+    academic_year_id: int
+    exam_pattern_id: int
+    exam_pattern_name: str
+    classroom_id: int
+    classroom_name: str
+    program_level: str
+    subject_id: int
+    subject_name: str
+    subject_code: str
+    assessment_type: AssessmentType
+    total_students: int
+    entered_count: int
+    draft_count: int
+    submitted_count: int
+    approved_count: int
+    rejected_count: int
+    published_count: int
+    mark_ids: list[int]
+    submitted_mark_ids: list[int]
+    entered_by_names: list[str]
+    last_updated_at: datetime | None = None
