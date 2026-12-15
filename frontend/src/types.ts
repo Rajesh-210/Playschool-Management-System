@@ -517,3 +517,80 @@ export interface ClassScorecardOverview {
   subject_analytics: SubjectPerformance[];
   scorecards: StudentScorecard[];
 }
+
+export type AcademicSubTab =
+  | "subjects"
+  | "patterns"
+  | "grading"
+  | "timetable"
+  | "marks"
+  | "scorecards";
+
+export interface AcademicNotification {
+  kind:
+    | "TIMETABLE_PUBLISHED"
+    | "RESULTS_PUBLISHED"
+    | "MARKS_REJECTED"
+    | "MARKS_SUBMITTED"
+    | "READY_TO_PUBLISH";
+  title: string;
+  message: string;
+  target_sub_tab: "timetable" | "marks" | "scorecards";
+  academic_year_id: number;
+  exam_pattern_id: number | null;
+  classroom_id: number | null;
+  program_level: string;
+  timestamp: string | null;
+}
+
+export interface ChildExamProgressPoint {
+  academic_year_id: number;
+  academic_year_name: string;
+  exam_pattern_id: number;
+  exam_pattern_name: string;
+  program_level: string;
+  assessment_type: AssessmentType;
+  overall_percentage: number | null;
+  overall_grade: string;
+  result_status: string;
+  published_at: string | null;
+}
+
+export interface ParentChildProgress {
+  child_id: number;
+  child_name: string;
+  program_level: string;
+  classroom_name: string;
+  published_exams_count: number;
+  latest_grade: string;
+  latest_percentage: number | null;
+  latest_result_status: string;
+  exam_history: ChildExamProgressPoint[];
+}
+
+export interface TeacherAcademicSummary {
+  assigned_subjects_count: number;
+  assigned_classes_count: number;
+  draft_marks_count: number;
+  submitted_marks_count: number;
+  rejected_marks_count: number;
+  approved_marks_count: number;
+  published_marks_count: number;
+}
+
+export interface AcademicPortalSummary {
+  current_year_id: number | null;
+  current_year_name: string;
+  notifications: AcademicNotification[];
+  parent_children_progress: ParentChildProgress[];
+  published_timetables: ExamSchedule[];
+  teacher_summary: TeacherAcademicSummary | null;
+}
+
+export interface StudentPromoteResult {
+  promoted_count: number;
+  from_classroom_id: number;
+  to_classroom_id: number;
+  to_program_level: string;
+  child_ids: number[];
+}

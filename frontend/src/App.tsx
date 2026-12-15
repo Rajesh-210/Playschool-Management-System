@@ -14,10 +14,17 @@ import { FeesPage } from "./pages/FeesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { StudentsPage } from "./pages/StudentsPage";
 import { UsersPage } from "./pages/UsersPage";
+import type { AcademicSubTab } from "./types";
 
 const AppShell: React.FC = () => {
   const { user, loading } = useAuth();
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
+  const [academicsSubTab, setAcademicsSubTab] = useState<AcademicSubTab>("subjects");
+
+  const handleOpenAcademics = (subTab: AcademicSubTab = "subjects") => {
+    setAcademicsSubTab(subTab);
+    setActiveTab("academics");
+  };
 
   if (loading) {
     return (
@@ -33,10 +40,12 @@ const AppShell: React.FC = () => {
 
   return (
     <Layout activeTab={activeTab} onSelectTab={setActiveTab}>
-      {activeTab === "dashboard" && <DashboardPage onNavigate={setActiveTab} />}
+      {activeTab === "dashboard" && (
+        <DashboardPage onNavigate={setActiveTab} onNavigateToAcademics={handleOpenAcademics} />
+      )}
       {activeTab === "students" && <StudentsPage onNavigate={setActiveTab} />}
       {activeTab === "classrooms" && <ClassroomsPage />}
-      {activeTab === "academics" && <AcademicsPage />}
+      {activeTab === "academics" && <AcademicsPage initialSubTab={academicsSubTab} />}
       {activeTab === "attendance" && <AttendancePage />}
       {activeTab === "daily_logs" && <DailyLogsPage />}
       {activeTab === "fees" && <FeesPage />}

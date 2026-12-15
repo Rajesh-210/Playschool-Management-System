@@ -1247,6 +1247,111 @@ def test_phase4_scorecards_and_result_publication(client: TestClient):
     assert len(my_after_unpub.json()) == 0
 
 
+def test_phase5_portal_integration_and_student_promotion(client: TestClient):
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    teacher_headers = _login(client, "ananya.teacher@eduvedha.edu")
+    parent_headers = _login(client, "rajesh.parent@example.com")
+
+    years = client.get("/api/v1/academics/years", headers=admin_headers).json()
+    year_2026_id = next(y["id"] for y in years if y["name"] == "2026-27")
+    year_2027_id = next(y["id"] for y in years if y["name"] == "2027-28")
+    patterns = client.get(
+        f"/api/v1/academics/exam-patterns?academic_year_id={year_2026_id}",
+        headers=admin_headers,
+    ).json()
+
+    kg_pat = next(p for p in patterns if p["program_level"] == "Playgroup")
+    pri_pat = next(
+        p for p in patterns if p["program_level"] == "5th Std" and p["name"] == "Unit Test 1"
+    )
+
+    # Re-publish both KG & 5th Std results so Parent & Teacher hubs display live progress & alerts
+    for pat_id in (kg_pat["id"], pri_pat["id"]):
+        assert (
+            client.post(
+                "/api/v1/academics/scorecards/publish",
+                headers=admin_headers,
+                json={"academic_year_id": year_2026_id, "exam_pattern_id": pat_id, "published": True},
+            ).status_code
+            == 200
+        )
+
+    # 1. Parent Portal Summary: notifications, timetables, and cross-exam progress
+    p_portal = client.get("/api/v1/academics/scorecards/portal", headers=parent_headers)
+    assert p_portal.status_code == 200
+    p_data = p_portal.json()
+    assert any(n["kind"] == "RESULTS_PUBLISHED" for n in p_data["notifications"])
+    assert any(n["kind"] == "TIMETABLE_PUBLISHED" for n in p_data["notifications"])
+    assert len(p_data["published_timetables"]) >= 1
+    assert len(p_data["parent_children_progress"]) >= 1
+    assert any(cp["published_exams_count"] >= 1 for cp in p_data["parent_children_progress"])
+
+    # 2. Teacher Portal Summary: academic workload stats & assigned timetables (no parent progress leak)
+    t_portal = client.get("/api/v1/academics/scorecards/portal", headers=teacher_headers)
+    assert t_portal.status_code == 200
+    t_data = t_portal.json()
+    assert t_data["teacher_summary"] is not None
+    assert t_data["teacher_summary"]["assigned_subjects_count"] >= 1
+    assert t_data["teacher_summary"]["published_marks_count"] >= 1
+    assert len(t_data["parent_children_progress"]) == 0
+    assert len(t_data["published_timetables"]) >= 1
+
+    # 3. Student Promotion preserves historical scorecards & academic year records
+    kg_class = client.get(
+        f"/api/v1/academics/scorecards/class?academic_year_id={year_2026_id}&exam_pattern_id={kg_pat['id']}",
+        headers=admin_headers,
+    ).json()
+    promoted_child_id = kg_class["scorecards"][0]["child_id"]
+
+    # Teacher & Parent cannot promote students (403)
+    assert (
+        client.post(
+            "/api/v1/academics/promote-students",
+            headers=teacher_headers,
+            json={"from_classroom_id": 1, "to_classroom_id": 2, "child_ids": [promoted_child_id]},
+        ).status_code
+        == 403
+    )
+
+    promo = client.post(
+        "/api/v1/academics/promote-students",
+        headers=admin_headers,
+        json={
+            "from_classroom_id": 1,
+            "to_classroom_id": 2,
+            "child_ids": [promoted_child_id],
+            "target_academic_year_id": year_2027_id,
+            "set_target_year_current": True,
+        },
+    )
+    assert promo.status_code == 200
+    assert promo.json()["promoted_count"] == 1
+    assert promo.json()["to_program_level"] == "Nursery"
+
+    # Historical 2026-27 Playgroup scorecard MUST remain accessible to the parent even after promotion to Nursery (2027-28)
+    hist_cards = client.get(
+        "/api/v1/academics/scorecards/my-children",
+        headers=parent_headers,
+    )
+    assert hist_cards.status_code == 200
+    assert any(
+        sc["child_id"] == promoted_child_id
+        and sc["academic_year_name"] == "2026-27"
+        and sc["program_level"] == "Playgroup"
+        for sc in hist_cards.json()
+    )
+
+    # Restore 2026-27 as current year cleanly
+    assert (
+        client.patch(
+            f"/api/v1/academics/years/{year_2026_id}",
+            headers=admin_headers,
+            json={"is_current": True},
+        ).status_code
+        == 200
+    )
+
+
 def test_public_enquiry_conversion_and_user_management(client: TestClient):
     enq_res = client.post(
         "/api/v1/enquiries",

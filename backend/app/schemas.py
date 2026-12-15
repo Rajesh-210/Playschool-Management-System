@@ -979,3 +979,81 @@ class ResultPublishRequest(BaseModel):
     exam_pattern_id: int
     published: bool = True
     allow_partial: bool = False
+
+
+class StudentPromoteRequest(BaseModel):
+    from_classroom_id: int
+    to_classroom_id: int
+    child_ids: list[int] = Field(min_length=1)
+    target_academic_year_id: int | None = None
+    set_target_year_current: bool = False
+
+
+class StudentPromoteOut(BaseModel):
+    promoted_count: int
+    from_classroom_id: int
+    to_classroom_id: int
+    to_program_level: str
+    child_ids: list[int]
+
+
+class AcademicNotificationOut(BaseModel):
+    kind: Literal[
+        "TIMETABLE_PUBLISHED",
+        "RESULTS_PUBLISHED",
+        "MARKS_REJECTED",
+        "MARKS_SUBMITTED",
+        "READY_TO_PUBLISH",
+    ]
+    title: str
+    message: str
+    target_sub_tab: Literal["timetable", "marks", "scorecards"]
+    academic_year_id: int
+    exam_pattern_id: int | None = None
+    classroom_id: int | None = None
+    program_level: str = ""
+    timestamp: datetime | None = None
+
+
+class ChildExamProgressPoint(BaseModel):
+    academic_year_id: int
+    academic_year_name: str
+    exam_pattern_id: int
+    exam_pattern_name: str
+    program_level: str
+    assessment_type: AssessmentType
+    overall_percentage: float | None = None
+    overall_grade: str = ""
+    result_status: str = ""
+    published_at: datetime | None = None
+
+
+class ParentChildProgressOut(BaseModel):
+    child_id: int
+    child_name: str
+    program_level: str
+    classroom_name: str
+    published_exams_count: int
+    latest_grade: str = ""
+    latest_percentage: float | None = None
+    latest_result_status: str = ""
+    exam_history: list[ChildExamProgressPoint] = Field(default_factory=list)
+
+
+class TeacherAcademicSummaryOut(BaseModel):
+    assigned_subjects_count: int = 0
+    assigned_classes_count: int = 0
+    draft_marks_count: int = 0
+    submitted_marks_count: int = 0
+    rejected_marks_count: int = 0
+    approved_marks_count: int = 0
+    published_marks_count: int = 0
+
+
+class AcademicPortalSummaryOut(BaseModel):
+    current_year_id: int | None = None
+    current_year_name: str = ""
+    notifications: list[AcademicNotificationOut] = Field(default_factory=list)
+    parent_children_progress: list[ParentChildProgressOut] = Field(default_factory=list)
+    published_timetables: list[ExamScheduleOut] = Field(default_factory=list)
+    teacher_summary: TeacherAcademicSummaryOut | None = None

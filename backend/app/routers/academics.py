@@ -35,6 +35,8 @@ from app.schemas import (
     GradingRuleOut,
     GradingRuleUpdate,
     GradingSeedRequest,
+    StudentPromoteOut,
+    StudentPromoteRequest,
     SubjectCreate,
     SubjectOut,
     SubjectSeedRequest,
@@ -1344,3 +1346,54 @@ def auto_schedule_pattern(
         .order_by(ExamSchedule.exam_date.asc(), ExamSchedule.start_time.asc())
     ).unique().all()
     return [_to_schedule_out(s) for s in rows]
+
+
+@router.post("/promote-students", response_model=StudentPromoteOut)
+def promote_students(
+    payload: StudentPromoteRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles("ADMIN")),
+) -> StudentPromoteOut:
+    """Promote active students to the next classroom/standard while preserving historical exam records (ADMIN only)."""
+    if payload.from_classroom_id == payload.to_classroom_id:
+        raise HTTPException(
+            status_code=400, detail="Destination classroom must differ from source classroom"
+        )
+    from_room = db.get(Classroom, payload.from_classroom_id)
+    to_room = db.get(Classroom, payload.to_classroom_id)
+    if not from_room or not to_room:
+        raise HTTPException(status_code=404, detail="Source or destination classroom not found")
+
+    if payload.target_academic_year_id is not None:
+        target_yr = db.get(AcademicYear, payload.target_academic_year_id)
+        if not target_yr:
+            raise HTTPException(status_code=404, detail="Target academic year not found")
+        if payload.set_target_year_current:
+            db.execute(update(AcademicYear).values(is_current=False))
+            target_yr.is_current = True
+
+    unique_ids = list(dict.fromkeys(payload.child_ids))
+    students = db.scalars(
+        select(Child).where(
+            Child.id.in_(unique_ids),
+            Child.classroom_id == payload.from_classroom_id,
+            Child.status == "ACTIVE",
+        )
+    ).all()
+    if len(students) != len(unique_ids):
+        raise HTTPException(
+            status_code=400,
+            detail="All selected students must be ACTIVE members of the source classroom",
+        )
+
+    for stu in students:
+        stu.classroom_id = payload.to_classroom_id
+
+    db.commit()
+    return StudentPromoteOut(
+        promoted_count=len(students),
+        from_classroom_id=from_room.id,
+        to_classroom_id=to_room.id,
+        to_program_level=to_room.program_level,
+        child_ids=unique_ids,
+    )

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  ArrowUpRight,
   Award,
   BookOpen,
   CalendarClock,
@@ -29,21 +30,23 @@ import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type {
+  AcademicSubTab,
   AcademicYear,
   AssessmentType,
+  Child,
   Classroom,
   ExamPattern,
   ExamSchedule,
   GradingRule,
   MarkReviewBatch,
+  StudentPromoteResult,
   Subject,
   User,
 } from "../types";
 
 const KINDERGARTEN_LEVELS = new Set(["Playgroup", "Nursery", "LKG", "UKG"]);
-type AcademicSubTab = "subjects" | "patterns" | "grading" | "timetable" | "marks" | "scorecards";
 
-export const AcademicsPage: React.FC = () => {
+export const AcademicsPage: React.FC<{ initialSubTab?: AcademicSubTab }> = ({ initialSubTab }) => {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
   const isStaff = user?.role === "ADMIN" || user?.role === "TEACHER";
@@ -57,7 +60,16 @@ export const AcademicsPage: React.FC = () => {
   const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
   const [schedules, setSchedules] = useState<ExamSchedule[]>([]);
   const [reviewQueue, setReviewQueue] = useState<MarkReviewBatch[]>([]);
-  const [subTab, setSubTab] = useState<AcademicSubTab>("subjects");
+  const [subTab, setSubTab] = useState<AcademicSubTab>(initialSubTab || "subjects");
+  const [showPromoteModal, setShowPromoteModal] = useState(false);
+  const [promoteStudentsList, setPromoteStudentsList] = useState<Child[]>([]);
+  const [promoteForm, setPromoteForm] = useState({
+    from_classroom_id: 0,
+    to_classroom_id: 0,
+    child_ids: [] as number[],
+    target_academic_year_id: "",
+    set_target_year_current: false,
+  });
 
   const [classFilter, setClassFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -149,6 +161,12 @@ export const AcademicsPage: React.FC = () => {
     setSchedules(schedList);
     setReviewQueue(queueList);
   };
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setSubTab(initialSubTab);
+    }
+  }, [initialSubTab]);
 
   useEffect(() => {
     loadBase();
@@ -317,6 +335,57 @@ export const AcademicsPage: React.FC = () => {
     }
   };
 
+  const openPromoteModal = async () => {
+    setError("");
+    try {
+      const childrenList = await apiRequest<Child[]>("/children?status_filter=ACTIVE");
+      setPromoteStudentsList(childrenList);
+      const fromRoom = classrooms[0]?.id || 0;
+      const toRoom = classrooms[1]?.id || classrooms[0]?.id || 0;
+      setPromoteForm({
+        from_classroom_id: fromRoom,
+        to_classroom_id: toRoom,
+        child_ids: childrenList.filter((c) => c.classroom_id === fromRoom).map((c) => c.id),
+        target_academic_year_id: "",
+        set_target_year_current: false,
+      });
+      setShowPromoteModal(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load active students");
+    }
+  };
+
+  const handlePromoteSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+    if (promoteForm.child_ids.length === 0) {
+      setError("Select at least one student to promote.");
+      return;
+    }
+    try {
+      const res = await apiRequest<StudentPromoteResult>("/academics/promote-students", {
+        method: "POST",
+        body: JSON.stringify({
+          from_classroom_id: promoteForm.from_classroom_id,
+          to_classroom_id: promoteForm.to_classroom_id,
+          child_ids: promoteForm.child_ids,
+          target_academic_year_id: promoteForm.target_academic_year_id
+            ? Number(promoteForm.target_academic_year_id)
+            : null,
+          set_target_year_current: promoteForm.set_target_year_current,
+        }),
+      });
+      setShowPromoteModal(false);
+      setNotice(
+        `Promoted ${res.promoted_count} student(s) to ${res.to_program_level}. Previous academic years' marks & scorecards remain safely preserved.`
+      );
+      await loadBase();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to promote students");
+    }
+  };
+
   const handleDeleteSubject = async (sub: Subject) => {
     setError("");
     try {
@@ -349,7 +418,7 @@ export const AcademicsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeroBanner
-        eyebrow="Academics & Examinations · Phase 1–4"
+        eyebrow="Academics & Examinations · Complete Module"
         title={
           isAdmin
             ? "Academic Foundation & Exam Setup"
@@ -367,6 +436,14 @@ export const AcademicsPage: React.FC = () => {
         actions={
           isAdmin ? (
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={openPromoteModal}
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-indigo-500/80 border border-white/25 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-500 transition"
+              >
+                <ArrowUpRight className="h-4 w-4 text-sky-200" />
+                Promote Students
+              </button>
               <button
                 type="button"
                 onClick={() => setShowYearForm((s) => !s)}
@@ -979,6 +1056,152 @@ export const AcademicsPage: React.FC = () => {
         </div>
       )}
         </>
+      )}
+      {/* Student Promotion Modal (ADMIN) */}
+      {isAdmin && showPromoteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handlePromoteSubmit}
+            className="glass-panel bg-white/95 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-extrabold text-slate-900 text-lg">Promote Students</h3>
+                <p className="text-xs text-slate-600">
+                  Moves selected students to the next class while preserving all historical scorecards.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPromoteModal(false)}
+                className="rounded-full p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">From Class</label>
+                <select
+                  value={promoteForm.from_classroom_id}
+                  onChange={(e) => {
+                    const fromId = Number(e.target.value);
+                    setPromoteForm((prev) => ({
+                      ...prev,
+                      from_classroom_id: fromId,
+                      child_ids: promoteStudentsList
+                        .filter((c) => c.classroom_id === fromId)
+                        .map((c) => c.id),
+                    }));
+                  }}
+                  className="glass-input w-full rounded-2xl px-3 py-2 text-xs"
+                >
+                  {classrooms.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.program_level} · {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Promote To Class</label>
+                <select
+                  value={promoteForm.to_classroom_id}
+                  onChange={(e) =>
+                    setPromoteForm({ ...promoteForm, to_classroom_id: Number(e.target.value) })
+                  }
+                  className="glass-input w-full rounded-2xl px-3 py-2 text-xs"
+                >
+                  {classrooms.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.program_level} · {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 max-h-48 overflow-y-auto space-y-1.5">
+              {promoteStudentsList
+                .filter((s) => s.classroom_id === promoteForm.from_classroom_id)
+                .map((s) => {
+                  const checked = promoteForm.child_ids.includes(s.id);
+                  return (
+                    <label
+                      key={s.id}
+                      className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setPromoteForm((prev) => ({
+                            ...prev,
+                            child_ids: checked
+                              ? prev.child_ids.filter((id) => id !== s.id)
+                              : [...prev.child_ids, s.id],
+                          }))
+                        }
+                      />
+                      <span>
+                        {s.first_name} {s.last_name}
+                      </span>
+                    </label>
+                  );
+                })}
+              {promoteStudentsList.filter((s) => s.classroom_id === promoteForm.from_classroom_id)
+                .length === 0 && (
+                <p className="text-xs text-slate-500">No active students in this class.</p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs items-center">
+              <select
+                value={promoteForm.target_academic_year_id}
+                onChange={(e) =>
+                  setPromoteForm({ ...promoteForm, target_academic_year_id: e.target.value })
+                }
+                className="glass-input rounded-2xl px-3 py-2 text-xs"
+              >
+                <option value="">Keep Current Academic Year</option>
+                {years.map((y) => (
+                  <option key={y.id} value={String(y.id)}>
+                    Target Year: {y.name}
+                  </option>
+                ))}
+              </select>
+              {promoteForm.target_academic_year_id && (
+                <label className="inline-flex items-center gap-2 font-bold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={promoteForm.set_target_year_current}
+                    onChange={(e) =>
+                      setPromoteForm({
+                        ...promoteForm,
+                        set_target_year_current: e.target.checked,
+                      })
+                    }
+                  />
+                  Switch as Current Year
+                </label>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowPromoteModal(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="glass-btn-primary rounded-xl px-4 py-2 text-xs font-bold">
+                Promote Selected Students
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

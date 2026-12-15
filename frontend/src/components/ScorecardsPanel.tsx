@@ -50,6 +50,7 @@ export const ScorecardsPanel: React.FC<ScorecardsPanelProps> = ({
   const [selectedPatternId, setSelectedPatternId] = useState<number>(0);
   const [overview, setOverview] = useState<ClassScorecardOverview | null>(null);
   const [parentCards, setParentCards] = useState<StudentScorecard[]>([]);
+  const [parentAllYears, setParentAllYears] = useState<boolean>(true);
   const [selectedChildId, setSelectedChildId] = useState<number>(0);
 
   const [activeScorecard, setActiveScorecard] = useState<StudentScorecard | null>(null);
@@ -86,15 +87,10 @@ export const ScorecardsPanel: React.FC<ScorecardsPanelProps> = ({
     }
   };
 
-  const loadParentScorecards = async (yearId: number) => {
-    if (!yearId) {
-      setParentCards([]);
-      return;
-    }
+  const loadParentScorecards = async (yearId: number, allYears = parentAllYears) => {
     try {
-      const data = await apiRequest<StudentScorecard[]>(
-        `/academics/scorecards/my-children?academic_year_id=${yearId}`
-      );
+      const qs = !allYears && yearId ? `?academic_year_id=${yearId}` : "";
+      const data = await apiRequest<StudentScorecard[]>(`/academics/scorecards/my-children${qs}`);
       setParentCards(data);
     } catch (err) {
       onError(err instanceof Error ? err.message : "Failed to load published scorecards");
@@ -104,13 +100,13 @@ export const ScorecardsPanel: React.FC<ScorecardsPanelProps> = ({
   useEffect(() => {
     if (!selectedYearId) return;
     if (isParent) {
-      loadParentScorecards(selectedYearId);
+      loadParentScorecards(selectedYearId, parentAllYears);
     } else if (effectivePatternId) {
       loadStaffOverview(selectedYearId, effectivePatternId);
     } else {
       setOverview(null);
     }
-  }, [role, selectedYearId, effectivePatternId]);
+  }, [role, selectedYearId, effectivePatternId, parentAllYears]);
 
   const handlePublishResults = async (publish: boolean) => {
     if (!overview) return;
@@ -194,31 +190,56 @@ export const ScorecardsPanel: React.FC<ScorecardsPanelProps> = ({
             </div>
           )}
 
-          {parentChildrenOptions.length > 1 && (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedChildId(0)}
-                className={`rounded-2xl px-3.5 py-1.5 text-xs font-bold ${
-                  selectedChildId === 0 ? "glass-btn-primary" : "glass-subcard text-slate-700"
-                }`}
-              >
-                All Children ({parentCards.length})
-              </button>
-              {parentChildrenOptions.map((c) => (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {parentChildrenOptions.length > 1 ? (
+              <div className="flex flex-wrap gap-2">
                 <button
-                  key={c.id}
                   type="button"
-                  onClick={() => setSelectedChildId(c.id)}
+                  onClick={() => setSelectedChildId(0)}
                   className={`rounded-2xl px-3.5 py-1.5 text-xs font-bold ${
-                    selectedChildId === c.id ? "glass-btn-primary" : "glass-subcard text-slate-700"
+                    selectedChildId === 0 ? "glass-btn-primary" : "glass-subcard text-slate-700"
                   }`}
                 >
-                  {c.name} ({c.cls})
+                  All Children ({parentCards.length})
                 </button>
-              ))}
+                {parentChildrenOptions.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setSelectedChildId(c.id)}
+                    className={`rounded-2xl px-3.5 py-1.5 text-xs font-bold ${
+                      selectedChildId === c.id ? "glass-btn-primary" : "glass-subcard text-slate-700"
+                    }`}
+                  >
+                    {c.name} ({c.cls})
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div />
+            )}
+
+            <div className="inline-flex rounded-2xl bg-white/80 border border-slate-200 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setParentAllYears(true)}
+                className={`rounded-xl px-3 py-1 transition ${
+                  parentAllYears ? "bg-blue-600 text-white shadow-xs" : "text-slate-600"
+                }`}
+              >
+                All Years (Incl. Historical)
+              </button>
+              <button
+                type="button"
+                onClick={() => setParentAllYears(false)}
+                className={`rounded-xl px-3 py-1 transition ${
+                  !parentAllYears ? "bg-blue-600 text-white shadow-xs" : "text-slate-600"
+                }`}
+              >
+                {selectedYearName} Only
+              </button>
             </div>
-          )}
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {visibleParentCards.map((sc) => (

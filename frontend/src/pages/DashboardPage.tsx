@@ -2,12 +2,17 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
+  Award,
   BellRing,
   BookOpenCheck,
   CalendarCheck2,
+  CalendarClock,
   CalendarDays,
   CalendarOff,
   Check,
+  ClipboardCheck,
+  FileBadge2,
+  GraduationCap,
   IndianRupee,
   Megaphone,
   MessageSquareHeart,
@@ -27,6 +32,8 @@ import { StatusBadge } from "../components/StatusBadge";
 import { SCHOOL_INFO } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
 import type {
+  AcademicPortalSummary,
+  AcademicSubTab,
   AdmissionEnquiry,
   Announcement,
   AttendanceRecord,
@@ -43,6 +50,7 @@ import type {
 
 interface DashboardPageProps {
   onNavigate?: (tab: NavTab) => void;
+  onNavigateToAcademics?: (subTab: AcademicSubTab) => void;
 }
 
 const POD_VARIANTS = [
@@ -170,7 +178,10 @@ function SemiCircularGauge({ percent }: { percent: number }) {
   );
 }
 
-export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
+export const DashboardPage: React.FC<DashboardPageProps> = ({
+  onNavigate,
+  onNavigateToAcademics,
+}) => {
   const { user } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [students, setStudents] = useState<Child[]>([]);
@@ -184,6 +195,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const [reminders, setReminders] = useState<FeeReminder[]>([]);
   const [feedbackItems, setFeedbackItems] = useState<ParentFeedback[]>([]);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
+  const [portal, setPortal] = useState<AcademicPortalSummary | null>(null);
   const [feeChartMode, setFeeChartMode] = useState<"standard" | "component">("standard");
   const [loading, setLoading] = useState(true);
   const [leaveUpdatingId, setLeaveUpdatingId] = useState<number | null>(null);
@@ -192,7 +204,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     try {
       const isAdmin = user?.role === "ADMIN";
       const isTeacher = user?.role === "TEACHER";
-      const [s, c, r, f, l, a, lv, att, rem, fb, hol, enq] = await Promise.all([
+      const [s, c, r, f, l, a, lv, att, rem, fb, hol, enq, acPortal] = await Promise.all([
         apiRequest<DashboardStats>("/dashboard/stats"),
         apiRequest<Child[]>("/children"),
         apiRequest<Classroom[]>("/classrooms"),
@@ -205,6 +217,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         apiRequest<ParentFeedback[]>("/feedback"),
         apiRequest<Holiday[]>("/holidays"),
         isAdmin ? apiRequest<AdmissionEnquiry[]>("/enquiries") : Promise.resolve([]),
+        apiRequest<AcademicPortalSummary>("/academics/scorecards/portal"),
       ]);
       setStats(s);
       setStudents(c);
@@ -218,6 +231,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       setFeedbackItems(fb);
       setHolidays(hol);
       setEnquiries(enq);
+      setPortal(acPortal);
     } finally {
       setLoading(false);
     }
@@ -387,7 +401,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                   >
                     <BookOpenCheck className="h-3.5 w-3.5" /> Post Diary
                   </button>
+                  <button
+                    onClick={() => onNavigateToAcademics?.("marks")}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-600 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
+                  >
+                    <ClipboardCheck className="h-3.5 w-3.5" /> {isAdmin ? "Academics & Marks" : "Enter Marks"}
+                  </button>
                 </>
+              )}
+              {isParent && (
+                <button
+                  onClick={() => onNavigateToAcademics?.("scorecards")}
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-indigo-600 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
+                >
+                  <FileBadge2 className="h-3.5 w-3.5" /> Academic Scorecards
+                </button>
               )}
               {!isAdmin && (
                 <button
@@ -631,6 +659,47 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
           </div>
         )}
       </section>
+
+      {/* ACADEMIC NOTIFICATIONS STRIP (Timetables, Published Scorecards, Approval Alerts) */}
+      {portal && portal.notifications.length > 0 && (
+        <section className="glass-panel rounded-3xl p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-blue-900 flex items-center gap-2">
+              <GraduationCap className="h-4 w-4 text-blue-600" />
+              Academic &amp; Examination Alerts ({portal.current_year_name})
+            </h3>
+            <button
+              type="button"
+              onClick={() => onNavigateToAcademics?.("scorecards")}
+              className="text-xs font-bold text-blue-700 hover:underline"
+            >
+              Open Academics &amp; Exams →
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+            {portal.notifications.slice(0, 6).map((note, idx) => (
+              <button
+                key={`${note.kind}-${idx}`}
+                type="button"
+                onClick={() => onNavigateToAcademics?.(note.target_sub_tab)}
+                className={`text-left rounded-2xl border p-3 transition hover:brightness-95 ${
+                  note.kind === "MARKS_REJECTED"
+                    ? "bg-rose-50/90 border-rose-200 text-rose-950"
+                    : note.kind === "RESULTS_PUBLISHED"
+                      ? "bg-emerald-50/90 border-emerald-200 text-emerald-950"
+                      : "bg-sky-50/90 border-sky-200 text-sky-950"
+                }`}
+              >
+                <p className="text-xs font-extrabold flex items-center justify-between gap-2">
+                  <span className="truncate">{note.title}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                </p>
+                <p className="text-[11px] opacity-85 mt-0.5 line-clamp-2">{note.message}</p>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 2. MAIN WORKSPACE: LEFT 8 COLS (ROLE-SCOPED) | RIGHT 4 COLS LIVE CAMPUS PULSE */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -962,6 +1031,126 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                 </div>
               </div>
 
+              {/* PARENT EXCLUSIVE: Academic Performance, Cross-Exam Progress & Published Timetables */}
+              <div className="glass-panel rounded-[1.8rem] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                      <Award className="h-4 w-4 text-blue-600" />
+                      Academic Performance &amp; Scorecards
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Published results, exam progress across terms, and upcoming exam timetables
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToAcademics?.("timetable")}
+                      className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
+                    >
+                      Exam Timetable
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToAcademics?.("scorecards")}
+                      className="glass-btn-primary rounded-xl px-3.5 py-1.5 text-xs font-bold"
+                    >
+                      Scorecards &amp; Print PDF →
+                    </button>
+                  </div>
+                </div>
+
+                {portal && portal.parent_children_progress.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {portal.parent_children_progress.map((cp) => (
+                      <div key={cp.child_id} className="glass-subcard rounded-2xl p-4 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <h4 className="font-extrabold text-sm text-slate-900">{cp.child_name}</h4>
+                            <p className="text-[11px] font-semibold text-blue-700">
+                              {cp.program_level} · {cp.classroom_name}
+                            </p>
+                          </div>
+                          {cp.published_exams_count > 0 ? (
+                            <span className="rounded-full bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-900">
+                              {cp.latest_percentage !== null
+                                ? `${cp.latest_percentage}% · ${cp.latest_grade}`
+                                : cp.latest_grade || "Evaluated"}
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-500">
+                              No published results yet
+                            </span>
+                          )}
+                        </div>
+
+                        {cp.exam_history.length > 0 && (
+                          <div className="space-y-1.5 pt-1">
+                            {cp.exam_history.map((pt) => (
+                              <div key={`${pt.academic_year_id}-${pt.exam_pattern_id}`} className="space-y-1">
+                                <div className="flex justify-between text-[11px] font-bold text-slate-700">
+                                  <span>
+                                    {pt.exam_pattern_name} ({pt.program_level} · {pt.academic_year_name})
+                                  </span>
+                                  <span className="text-blue-900">
+                                    {pt.overall_percentage !== null
+                                      ? `${pt.overall_percentage}% (${pt.overall_grade})`
+                                      : pt.overall_grade}
+                                  </span>
+                                </div>
+                                {pt.overall_percentage !== null && (
+                                  <div className="h-1.5 w-full rounded-full bg-slate-200/70 overflow-hidden">
+                                    <div
+                                      style={{ width: `${Math.min(100, pt.overall_percentage)}%` }}
+                                      className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500"
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 glass-subcard rounded-2xl p-4">
+                    Published scorecards and academic progress for your children will appear here automatically.
+                  </p>
+                )}
+
+                {portal && portal.published_timetables.length > 0 && (
+                  <div className="rounded-2xl bg-sky-50/75 border border-sky-200/70 p-3.5 space-y-2">
+                    <p className="text-xs font-extrabold text-sky-950 flex items-center gap-1.5">
+                      <CalendarClock className="h-3.5 w-3.5 text-blue-600" />
+                      Upcoming Published Exam Schedule
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {portal.published_timetables.slice(0, 4).map((slot) => (
+                        <div
+                          key={slot.id}
+                          className="rounded-xl bg-white/85 border border-white px-3 py-2 flex items-center justify-between gap-2"
+                        >
+                          <div>
+                            <p className="font-bold text-slate-900">{slot.subject_name}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {slot.program_level} · {slot.exam_pattern_name}
+                            </p>
+                          </div>
+                          <div className="text-right font-semibold text-blue-900 text-[11px]">
+                            <p>{slot.exam_date}</p>
+                            <p className="text-slate-500">
+                              {slot.start_time}–{slot.end_time}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="glass-panel rounded-[1.8rem] p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -1012,9 +1201,106 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             </>
           )}
 
-          {/* TEACHER EXCLUSIVE WORKSPACE: Assigned Concerns & Teaching Rooms */}
+          {/* TEACHER EXCLUSIVE WORKSPACE: Academic Hub + Assigned Concerns */}
           {isTeacher && (
-            <div className="glass-panel rounded-[1.8rem] p-5 space-y-4">
+            <>
+              <div className="glass-panel rounded-[1.8rem] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                      <ClipboardCheck className="h-4 w-4 text-blue-600" />
+                      My Academic Responsibilities &amp; Marks Status
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Assigned subjects, marks submission status, and published exam schedule
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToAcademics?.("scorecards")}
+                      className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
+                    >
+                      Class Scorecards &amp; Remarks
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToAcademics?.("marks")}
+                      className="glass-btn-primary rounded-xl px-3.5 py-1.5 text-xs font-bold"
+                    >
+                      Enter / Submit Marks →
+                    </button>
+                  </div>
+                </div>
+
+                {portal?.teacher_summary && (
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+                    <div className="glass-subcard rounded-2xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-slate-500">Subjects</p>
+                      <p className="text-xl font-black text-slate-900">
+                        {portal.teacher_summary.assigned_subjects_count}
+                      </p>
+                    </div>
+                    <div className="glass-subcard rounded-2xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-slate-500">Drafts</p>
+                      <p className="text-xl font-black text-slate-700">
+                        {portal.teacher_summary.draft_marks_count}
+                      </p>
+                    </div>
+                    <div className="glass-subcard rounded-2xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-sky-700">Submitted</p>
+                      <p className="text-xl font-black text-sky-900">
+                        {portal.teacher_summary.submitted_marks_count}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3">
+                      <p className="text-[10px] font-bold uppercase text-rose-700">Rejected</p>
+                      <p className="text-xl font-black text-rose-800">
+                        {portal.teacher_summary.rejected_marks_count}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3">
+                      <p className="text-[10px] font-bold uppercase text-emerald-700">Approved/Pub</p>
+                      <p className="text-xl font-black text-emerald-900">
+                        {portal.teacher_summary.approved_marks_count +
+                          portal.teacher_summary.published_marks_count}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {portal && portal.published_timetables.length > 0 && (
+                  <div className="rounded-2xl bg-sky-50/75 border border-sky-200/70 p-3.5 space-y-2">
+                    <p className="text-xs font-extrabold text-sky-950 flex items-center gap-1.5">
+                      <CalendarClock className="h-3.5 w-3.5 text-blue-600" />
+                      Published Exam Timetable (Assigned Classes)
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {portal.published_timetables.slice(0, 4).map((slot) => (
+                        <div
+                          key={slot.id}
+                          className="rounded-xl bg-white/85 border border-white px-3 py-2 flex items-center justify-between gap-2"
+                        >
+                          <div>
+                            <p className="font-bold text-slate-900">{slot.subject_name}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {slot.program_level} · {slot.exam_pattern_name}
+                            </p>
+                          </div>
+                          <div className="text-right font-semibold text-blue-900 text-[11px]">
+                            <p>{slot.exam_date}</p>
+                            <p className="text-slate-500">
+                              {slot.start_time}–{slot.end_time}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="glass-panel rounded-[1.8rem] p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-base font-extrabold text-slate-900">
@@ -1054,7 +1340,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
                   No parent concerns assigned to you right now.
                 </p>
               )}
-            </div>
+              </div>
+            </>
           )}
 
           {/* Classroom Pods — Staff Only (Hidden from Parents) */}

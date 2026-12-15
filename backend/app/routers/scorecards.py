@@ -13,21 +13,33 @@ from app.models import (
     Child,
     Classroom,
     ExamPattern,
+    ExamSchedule,
     GradingRule,
     StudentMark,
     StudentResultSummary,
     Subject,
     User,
 )
-from app.routers.academics import _ensure_default_grading_rules
+from app.routers.academics import (
+    _ensure_default_academic_year,
+    _ensure_default_grading_rules,
+    _parent_room_ids,
+    _teacher_room_ids,
+    _to_schedule_out,
+)
 from app.routers.marks import _parse_skill_ratings
 from app.schemas import (
+    AcademicNotificationOut,
+    AcademicPortalSummaryOut,
+    ChildExamProgressPoint,
     ClassScorecardOverviewOut,
+    ParentChildProgressOut,
     ResultPublishRequest,
     ResultRemarksUpdateRequest,
     ScorecardSubjectLine,
     StudentScorecardOut,
     SubjectPerformanceOut,
+    TeacherAcademicSummaryOut,
 )
 
 router = APIRouter(prefix="/academics/scorecards", tags=["Scorecards & Results"])
@@ -400,7 +412,7 @@ def list_my_children_published_scorecards(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[StudentScorecardOut]:
-    """List published scorecards for the logged-in Parent's children (PARENT never sees unpublished)."""
+    """List published scorecards for the logged-in Parent's children across current & historical classes."""
     if current_user.role != "PARENT":
         return []
 
@@ -413,74 +425,342 @@ def list_my_children_published_scorecards(
     if not children:
         return []
 
-    room_ids = {c.classroom_id for c in children}
-    pat_stmt = (
-        select(ExamPattern)
+    child_map = {c.id: c for c in children}
+    sum_stmt = (
+        select(StudentResultSummary)
+        .join(ExamPattern, StudentResultSummary.exam_pattern_id == ExamPattern.id)
         .options(
-            joinedload(ExamPattern.academic_year),
-            joinedload(ExamPattern.classroom).joinedload(Classroom.lead_teacher),
+            joinedload(StudentResultSummary.exam_pattern).joinedload(ExamPattern.academic_year),
+            joinedload(StudentResultSummary.exam_pattern)
+            .joinedload(ExamPattern.classroom)
+            .joinedload(Classroom.lead_teacher),
         )
         .where(
-            ExamPattern.classroom_id.in_(room_ids),
-            ExamPattern.is_active.is_(True),
+            StudentResultSummary.child_id.in_(list(child_map.keys())),
+            StudentResultSummary.is_published.is_(True),
             ExamPattern.is_result_published.is_(True),
         )
-        .order_by(ExamPattern.id.desc())
+        .order_by(StudentResultSummary.published_at.desc(), StudentResultSummary.id.desc())
     )
     if academic_year_id is not None:
-        pat_stmt = pat_stmt.where(ExamPattern.academic_year_id == academic_year_id)
-    patterns = db.scalars(pat_stmt).unique().all()
-    if not patterns:
+        sum_stmt = sum_stmt.where(StudentResultSummary.academic_year_id == academic_year_id)
+    summaries = db.scalars(sum_stmt).unique().all()
+    if not summaries:
         return []
 
     principal = db.scalar(select(User).where(User.role == "ADMIN").order_by(User.id.asc()).limit(1))
     principal_name = principal.full_name if principal else "School Principal"
+    rules_cache: dict[int, list[GradingRule]] = {}
 
     results: list[StudentScorecardOut] = []
-    for pat in patterns:
-        _ensure_default_grading_rules(db, pat.academic_year_id)
-        rules = db.scalars(
-            select(GradingRule).where(GradingRule.academic_year_id == pat.academic_year_id)
-        ).all()
-        for child in children:
-            if child.classroom_id != pat.classroom_id:
-                continue
-            pub_marks = db.scalars(
-                select(StudentMark)
-                .options(joinedload(StudentMark.subject))
+    for summary in summaries:
+        pat = summary.exam_pattern
+        child = child_map.get(summary.child_id)
+        if not pat or not child:
+            continue
+        if pat.academic_year_id not in rules_cache:
+            _ensure_default_grading_rules(db, pat.academic_year_id)
+            rules_cache[pat.academic_year_id] = list(
+                db.scalars(
+                    select(GradingRule).where(GradingRule.academic_year_id == pat.academic_year_id)
+                ).all()
+            )
+        pub_marks = db.scalars(
+            select(StudentMark)
+            .options(joinedload(StudentMark.subject))
+            .where(
+                StudentMark.academic_year_id == pat.academic_year_id,
+                StudentMark.exam_pattern_id == pat.id,
+                StudentMark.child_id == child.id,
+                StudentMark.status == "PUBLISHED",
+            )
+        ).unique().all()
+        if not pub_marks:
+            continue
+        results.append(
+            _build_student_scorecard(
+                year=pat.academic_year,
+                pattern=pat,
+                classroom=pat.classroom,
+                child=child,
+                roll_no=child.id,
+                marks=pub_marks,
+                summary=summary,
+                rules=rules_cache[pat.academic_year_id],
+                principal_name=principal_name,
+            )
+        )
+    return results
+
+
+@router.get("/portal", response_model=AcademicPortalSummaryOut)
+def get_academic_portal_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> AcademicPortalSummaryOut:
+    """Role-scoped academic hub summary: notifications, Parent progress tracker, Teacher queue & schedules."""
+    _ensure_default_academic_year(db)
+    current_year = db.scalar(
+        select(AcademicYear).order_by(AcademicYear.is_current.desc(), AcademicYear.id.desc()).limit(1)
+    )
+    year_id = current_year.id if current_year else 0
+    year_name = current_year.name if current_year else "2026-27"
+
+    notifications: list[AcademicNotificationOut] = []
+    parent_progress: list[ParentChildProgressOut] = []
+    published_timetables = []
+    teacher_summary: TeacherAcademicSummaryOut | None = None
+
+    if current_user.role == "PARENT":
+        room_ids = _parent_room_ids(db, current_user.id)
+        if room_ids and year_id:
+            pub_pats = db.scalars(
+                select(ExamPattern)
+                .options(joinedload(ExamPattern.classroom))
                 .where(
-                    StudentMark.academic_year_id == pat.academic_year_id,
-                    StudentMark.exam_pattern_id == pat.id,
-                    StudentMark.child_id == child.id,
-                    StudentMark.status == "PUBLISHED",
+                    ExamPattern.academic_year_id == year_id,
+                    ExamPattern.classroom_id.in_(room_ids),
+                    ExamPattern.is_active.is_(True),
+                    ExamPattern.is_timetable_published.is_(True),
+                )
+                .order_by(ExamPattern.timetable_published_at.desc(), ExamPattern.id.desc())
+            ).unique().all()
+            for pat in pub_pats:
+                notifications.append(
+                    AcademicNotificationOut(
+                        kind="TIMETABLE_PUBLISHED",
+                        title=f"Exam Timetable Published · {pat.classroom.program_level}",
+                        message=f"{pat.name} exam schedule is now available.",
+                        target_sub_tab="timetable",
+                        academic_year_id=pat.academic_year_id,
+                        exam_pattern_id=pat.id,
+                        classroom_id=pat.classroom_id,
+                        program_level=pat.classroom.program_level,
+                        timestamp=pat.timetable_published_at,
+                    )
+                )
+            scheds = db.scalars(
+                select(ExamSchedule)
+                .join(ExamPattern, ExamSchedule.exam_pattern_id == ExamPattern.id)
+                .options(
+                    joinedload(ExamSchedule.exam_pattern),
+                    joinedload(ExamSchedule.classroom),
+                    joinedload(ExamSchedule.subject),
+                    joinedload(ExamSchedule.teacher),
+                )
+                .where(
+                    ExamSchedule.academic_year_id == year_id,
+                    ExamSchedule.classroom_id.in_(room_ids),
+                    ExamPattern.is_active.is_(True),
+                    ExamPattern.is_timetable_published.is_(True),
+                )
+                .order_by(ExamSchedule.exam_date.asc(), ExamSchedule.start_time.asc())
+                .limit(10)
+            ).unique().all()
+            published_timetables = [_to_schedule_out(s) for s in scheds]
+
+        # Build cross-exam & historical progress per child from ALL published scorecards
+        all_cards = list_my_children_published_scorecards(
+            academic_year_id=None, db=db, current_user=current_user
+        )
+        cards_by_child: dict[int, list[StudentScorecardOut]] = defaultdict(list)
+        for card in all_cards:
+            cards_by_child[card.child_id].append(card)
+            notifications.append(
+                AcademicNotificationOut(
+                    kind="RESULTS_PUBLISHED",
+                    title=f"Scorecard Available · {card.child_name}",
+                    message=(
+                        f"{card.exam_pattern_name} ({card.academic_year_name}) result is published"
+                        + (
+                            f" — {card.overall_percentage}% (Grade {card.overall_grade})"
+                            if card.overall_percentage is not None
+                            else f" — {card.overall_grade}"
+                        )
+                    ),
+                    target_sub_tab="scorecards",
+                    academic_year_id=card.academic_year_id,
+                    exam_pattern_id=card.exam_pattern_id,
+                    classroom_id=card.classroom_id,
+                    program_level=card.program_level,
+                    timestamp=card.published_at,
+                )
+            )
+
+        children = db.scalars(
+            select(Child)
+            .options(joinedload(Child.classroom))
+            .where(Child.parent_id == current_user.id, Child.status == "ACTIVE")
+            .order_by(Child.id.asc())
+        ).unique().all()
+        for child in children:
+            child_cards = sorted(
+                cards_by_child.get(child.id, []),
+                key=lambda c: (c.academic_year_id, c.exam_pattern_id),
+            )
+            latest = child_cards[-1] if child_cards else None
+            parent_progress.append(
+                ParentChildProgressOut(
+                    child_id=child.id,
+                    child_name=f"{child.first_name} {child.last_name}",
+                    program_level=child.classroom.program_level if child.classroom else "",
+                    classroom_name=child.classroom.name if child.classroom else "",
+                    published_exams_count=len(child_cards),
+                    latest_grade=latest.overall_grade if latest else "",
+                    latest_percentage=latest.overall_percentage if latest else None,
+                    latest_result_status=latest.result_status if latest else "",
+                    exam_history=[
+                        ChildExamProgressPoint(
+                            academic_year_id=c.academic_year_id,
+                            academic_year_name=c.academic_year_name,
+                            exam_pattern_id=c.exam_pattern_id,
+                            exam_pattern_name=c.exam_pattern_name,
+                            program_level=c.program_level,
+                            assessment_type=c.assessment_type,
+                            overall_percentage=c.overall_percentage,
+                            overall_grade=c.overall_grade,
+                            result_status=c.result_status,
+                            published_at=c.published_at,
+                        )
+                        for c in child_cards
+                    ],
+                )
+            )
+
+    elif current_user.role == "TEACHER":
+        room_ids = _teacher_room_ids(db, current_user.id)
+        if year_id:
+            assigned_subs = db.scalars(
+                select(Subject).where(
+                    Subject.academic_year_id == year_id,
+                    Subject.is_active.is_(True),
+                    (Subject.teacher_id == current_user.id)
+                    | (Subject.classroom_id.in_(room_ids) if room_ids else False),
+                )
+            ).all()
+            sub_ids = [s.id for s in assigned_subs]
+            t_marks = (
+                db.scalars(
+                    select(StudentMark)
+                    .options(joinedload(StudentMark.subject), joinedload(StudentMark.classroom))
+                    .where(
+                        StudentMark.academic_year_id == year_id,
+                        StudentMark.subject_id.in_(sub_ids),
+                    )
+                )
+                .unique()
+                .all()
+                if sub_ids
+                else []
+            )
+            teacher_summary = TeacherAcademicSummaryOut(
+                assigned_subjects_count=len(assigned_subs),
+                assigned_classes_count=len(room_ids),
+                draft_marks_count=sum(1 for m in t_marks if m.status == "DRAFT"),
+                submitted_marks_count=sum(1 for m in t_marks if m.status == "SUBMITTED"),
+                rejected_marks_count=sum(1 for m in t_marks if m.status == "REJECTED"),
+                approved_marks_count=sum(1 for m in t_marks if m.status == "APPROVED"),
+                published_marks_count=sum(1 for m in t_marks if m.status == "PUBLISHED"),
+            )
+
+            rejected_pairs: set[tuple[int, str, str, int]] = set()
+            for m in t_marks:
+                if m.status == "REJECTED":
+                    rejected_pairs.add(
+                        (
+                            m.exam_pattern_id,
+                            m.subject.name if m.subject else "Subject",
+                            m.classroom.program_level if m.classroom else "",
+                            m.classroom_id,
+                        )
+                    )
+            for pat_id, sub_name, lvl, cid in sorted(rejected_pairs):
+                notifications.append(
+                    AcademicNotificationOut(
+                        kind="MARKS_REJECTED",
+                        title=f"Correction Needed · {lvl} {sub_name}",
+                        message="Principal/Admin returned marks for correction. Review and resubmit.",
+                        target_sub_tab="marks",
+                        academic_year_id=year_id,
+                        exam_pattern_id=pat_id,
+                        classroom_id=cid,
+                        program_level=lvl,
+                    )
+                )
+
+            if room_ids:
+                scheds = db.scalars(
+                    select(ExamSchedule)
+                    .join(ExamPattern, ExamSchedule.exam_pattern_id == ExamPattern.id)
+                    .options(
+                        joinedload(ExamSchedule.exam_pattern),
+                        joinedload(ExamSchedule.classroom),
+                        joinedload(ExamSchedule.subject),
+                        joinedload(ExamSchedule.teacher),
+                    )
+                    .where(
+                        ExamSchedule.academic_year_id == year_id,
+                        ExamSchedule.classroom_id.in_(room_ids),
+                        ExamPattern.is_active.is_(True),
+                        ExamPattern.is_timetable_published.is_(True),
+                    )
+                    .order_by(ExamSchedule.exam_date.asc(), ExamSchedule.start_time.asc())
+                    .limit(10)
+                ).unique().all()
+                published_timetables = [_to_schedule_out(s) for s in scheds]
+
+    else:
+        # ADMIN notifications: pending submitted marks batches + exams ready to publish
+        if year_id:
+            marks = db.scalars(
+                select(StudentMark)
+                .options(joinedload(StudentMark.exam_pattern), joinedload(StudentMark.classroom))
+                .where(StudentMark.academic_year_id == year_id)
+            ).unique().all()
+            submitted_cnt = sum(1 for m in marks if m.status == "SUBMITTED")
+            if submitted_cnt > 0:
+                notifications.append(
+                    AcademicNotificationOut(
+                        kind="MARKS_SUBMITTED",
+                        title=f"{submitted_cnt} Mark Entry(ies) Awaiting Approval",
+                        message="Review and approve teacher-submitted marks under Marks Entry & Approval.",
+                        target_sub_tab="marks",
+                        academic_year_id=year_id,
+                    )
+                )
+            pats = db.scalars(
+                select(ExamPattern)
+                .options(joinedload(ExamPattern.classroom))
+                .where(
+                    ExamPattern.academic_year_id == year_id,
+                    ExamPattern.is_active.is_(True),
+                    ExamPattern.is_result_published.is_(False),
                 )
             ).unique().all()
-            if not pub_marks:
-                continue
-            summary = db.scalar(
-                select(StudentResultSummary).where(
-                    StudentResultSummary.academic_year_id == pat.academic_year_id,
-                    StudentResultSummary.exam_pattern_id == pat.id,
-                    StudentResultSummary.child_id == child.id,
-                    StudentResultSummary.is_published.is_(True),
-                )
-            )
-            if not summary:
-                continue
-            results.append(
-                _build_student_scorecard(
-                    year=pat.academic_year,
-                    pattern=pat,
-                    classroom=pat.classroom,
-                    child=child,
-                    roll_no=child.id,
-                    marks=pub_marks,
-                    summary=summary,
-                    rules=rules,
-                    principal_name=principal_name,
-                )
-            )
-    return results
+            for pat in pats:
+                pat_marks = [m for m in marks if m.exam_pattern_id == pat.id]
+                if pat_marks and all(m.status in ("APPROVED", "PUBLISHED") for m in pat_marks):
+                    notifications.append(
+                        AcademicNotificationOut(
+                            kind="READY_TO_PUBLISH",
+                            title=f"Ready to Publish · {pat.classroom.program_level} {pat.name}",
+                            message="All entered marks are approved. Publish results so parents can view scorecards.",
+                            target_sub_tab="scorecards",
+                            academic_year_id=year_id,
+                            exam_pattern_id=pat.id,
+                            classroom_id=pat.classroom_id,
+                            program_level=pat.classroom.program_level,
+                        )
+                    )
+
+    return AcademicPortalSummaryOut(
+        current_year_id=current_year.id if current_year else None,
+        current_year_name=year_name,
+        notifications=notifications,
+        parent_children_progress=parent_progress,
+        published_timetables=published_timetables,
+        teacher_summary=teacher_summary,
+    )
 
 
 @router.get("/student/{child_id}", response_model=StudentScorecardOut)
