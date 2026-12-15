@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type { Child, Classroom, User } from "../types";
@@ -134,25 +135,47 @@ export const StudentsPage: React.FC = () => {
     return matchesSearch && matchesRoom && matchesStatus;
   });
 
+  const activeCount = children.filter((c) => c.status === "ACTIVE").length;
+  const leftCount = children.filter((c) => c.status === "LEFT").length;
+  const allergyCount = children.filter(
+    (c) => c.status === "ACTIVE" && c.allergies && c.allergies.toLowerCase() !== "none"
+  ).length;
+
   return (
     <div className="space-y-6">
-      <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-extrabold text-slate-900">Students & Safety Profiles</h2>
-          <p className="text-sm text-slate-600">
-            Allergies, emergency contacts, authorized pickup guardians, and student status.
-          </p>
-        </div>
+      <PageHeroBanner
+        eyebrow="Student Directory & Safety"
+        title="Students & Safety Profiles"
+        subtitle="Allergies, emergency contacts, authorized pickup guardians, and student status."
+        actions={
+          user?.role === "ADMIN" ? (
+            <button
+              onClick={() => setShowForm((s) => !s)}
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 border border-white/30 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg hover:brightness-110 transition"
+            >
+              <Plus className="h-4 w-4" />
+              {showForm ? "Close Form" : "Admit Student"}
+            </button>
+          ) : undefined
+        }
+        stats={[
+          { label: "Active Students", value: activeCount, tone: "emerald" },
+          { label: "Allergy Alerts", value: allergyCount, tone: allergyCount > 0 ? "rose" : "cyan" },
+          { label: "Standards", value: classrooms.length, tone: "cyan" },
+          { label: "Alumni / Left", value: leftCount, tone: "amber" },
+        ]}
+      />
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
-            <Search className="h-4 w-4 text-sky-600 absolute left-3 top-1/2 -translate-y-1/2" />
+      <div className="glass-panel rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 w-full">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="h-4 w-4 text-blue-600 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search student..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="glass-input rounded-2xl pl-9 pr-3.5 py-2 text-sm"
+              className="glass-input w-full rounded-2xl pl-9 pr-3.5 py-2 text-sm"
             />
           </div>
           <select
@@ -176,15 +199,6 @@ export const StudentsPage: React.FC = () => {
             <option value="LEFT">Left / Alumni</option>
             <option value="ALL">All Statuses</option>
           </select>
-          {user?.role === "ADMIN" && (
-            <button
-              onClick={() => setShowForm((s) => !s)}
-              className="glass-btn-primary inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-sm font-bold"
-            >
-              <Plus className="h-4 w-4" />
-              {showForm ? "Close Form" : "Admit Student"}
-            </button>
-          )}
         </div>
       </div>
 

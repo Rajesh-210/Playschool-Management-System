@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { apiRequest, formatINR } from "../api/client";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { SCHOOL_INFO } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
@@ -214,47 +215,54 @@ export const FeesPage: React.FC = () => {
       (t) => selectedPlanChild && t.standards.includes(selectedPlanChild.program_level)
     ) || feeTiers[0];
 
+  const paidCount = invoices.filter((inv) => inv.status === "PAID").length;
+
   return (
     <div className="space-y-6">
-      <div className="no-print glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-extrabold text-slate-900">Fee Ledger & 3-Term Billing (INR ₹)</h2>
-          <p className="text-sm text-slate-600">
-            Joining-day package (Admission, Books & Uniform, Activity) + 3-term tuition schedule.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setShowStructure((s) => !s)}
-            className="glass-subcard inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-white/85"
-          >
-            <Layers className="h-4 w-4 text-teal-600" />
-            Fee Structure
-            {showStructure ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
-          {user?.role === "ADMIN" && (
-            <>
-              <button
-                onClick={() => {
-                  setError("");
-                  setShowPlanModal(true);
-                }}
-                className="glass-mint-active inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold"
-              >
-                <Sparkles className="h-4 w-4" />
-                Generate Joining + 3-Term Plan
-              </button>
-              <button
-                onClick={() => setShowCustomForm((s) => !s)}
-                className="glass-btn-primary inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-bold"
-              >
-                <Plus className="h-4 w-4" />
-                {showCustomForm ? "Close" : "Custom Invoice"}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+      <PageHeroBanner
+        eyebrow="3-Term Billing & Receipts"
+        title="Fee Ledger & 3-Term Billing (INR ₹)"
+        subtitle="Joining-day package (Admission, Books & Uniform, Activity) + 3-term tuition schedule."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setShowStructure((s) => !s)}
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-white/15 border border-white/25 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/25 transition"
+            >
+              <Layers className="h-4 w-4 text-sky-300" />
+              Fee Structure
+              {showStructure ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+            {user?.role === "ADMIN" && (
+              <>
+                <button
+                  onClick={() => {
+                    setError("");
+                    setShowPlanModal(true);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-600 border border-white/30 px-4 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Generate Joining + 3-Term Plan
+                </button>
+                <button
+                  onClick={() => setShowCustomForm((s) => !s)}
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 border border-white/30 px-4 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
+                >
+                  <Plus className="h-4 w-4" />
+                  {showCustomForm ? "Close" : "Custom Invoice"}
+                </button>
+              </>
+            )}
+          </div>
+        }
+        stats={[
+          { label: "Total Collected", value: formatINR(totalCollected), tone: "emerald" },
+          { label: "Pending / Overdue", value: formatINR(totalOutstanding), tone: "amber" },
+          { label: "Paid Receipts", value: paidCount, tone: "cyan" },
+          { label: "Total Invoices", value: invoices.length, tone: "cyan" },
+        ]}
+      />
 
       {error && (
         <div className="no-print rounded-2xl bg-rose-500/15 border border-rose-300/70 px-4 py-2.5 text-sm font-semibold text-rose-800">

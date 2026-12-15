@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Calendar, Mail, Phone, Sparkles, UserCheck, UserPlus, X } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type { AdmissionEnquiry, Classroom, EnquiryStatus } from "../types";
@@ -86,25 +87,17 @@ export const AdmissionsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-extrabold text-slate-900">Admissions & Campus Enquiries</h2>
-          <p className="text-sm text-slate-600">
-            Track prospective Vanasthalipuram parent visits and enroll students in 1 click.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="glass-subcard rounded-2xl px-3.5 py-2 text-xs font-bold text-sky-900">
-            New: {counts.newCount}
-          </span>
-          <span className="glass-subcard rounded-2xl px-3.5 py-2 text-xs font-bold text-violet-900">
-            Visited: {counts.visitedCount}
-          </span>
-          <span className="glass-subcard rounded-2xl px-3.5 py-2 text-xs font-bold text-emerald-800">
-            Enrolled: {counts.enrolledCount}
-          </span>
-        </div>
-      </div>
+      <PageHeroBanner
+        eyebrow="Admissions Pipeline"
+        title="Admissions & Campus Enquiries"
+        subtitle="Track prospective Vanasthalipuram parent visits and enroll students in 1 click."
+        stats={[
+          { label: "Total Enquiries", value: enquiries.length, tone: "cyan" },
+          { label: "New", value: counts.newCount, tone: "amber" },
+          { label: "Campus Visited", value: counts.visitedCount, tone: "cyan" },
+          { label: "Enrolled", value: counts.enrolledCount, tone: "emerald" },
+        ]}
+      />
 
       {successMsg && (
         <div className="rounded-2xl bg-emerald-500/15 border border-emerald-300/70 px-4 py-3 text-sm font-semibold text-emerald-900 flex items-center justify-between">

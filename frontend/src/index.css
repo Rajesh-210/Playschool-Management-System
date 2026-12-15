@@ -4,19 +4,20 @@
   body {
     font-family: "Plus Jakarta Sans", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background-image:
-      linear-gradient(135deg, rgba(15, 35, 80, 0.22) 0%, rgba(255, 248, 236, 0.14) 55%, rgba(15, 45, 95, 0.24) 100%),
+      linear-gradient(135deg, rgba(240, 247, 255, 0.9) 0%, rgba(236, 253, 245, 0.86) 52%, rgba(238, 242, 255, 0.92) 100%),
       url("/edu-vedha-bg.jpg");
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
     background-attachment: fixed;
     min-height: 100vh;
+    color: #0f172a;
   }
 }
 
-/* Deep Royal-Blue Frosted Showcase (Login) & Option 3 Pastel Mint-Aqua Sidebar */
+/* Deep Royal-Blue Frosted Showcase (Login) */
 .glass-royal {
-  background: linear-gradient(165deg, rgba(37, 99, 235, 0.82) 0%, rgba(29, 78, 216, 0.86) 52%, rgba(23, 55, 158, 0.9) 100%);
+  background: linear-gradient(165deg, rgba(30, 58, 138, 0.88) 0%, rgba(29, 78, 216, 0.9) 52%, rgba(15, 23, 42, 0.94) 100%);
   backdrop-filter: blur(26px) saturate(180%);
   -webkit-backdrop-filter: blur(26px) saturate(180%);
   border: 1.5px solid rgba(255, 255, 255, 0.36);
@@ -28,15 +29,14 @@
 }
 
 .glass-mint-sidebar {
-  background: linear-gradient(165deg, rgba(236, 253, 245, 0.86) 0%, rgba(224, 247, 250, 0.84) 55%, rgba(224, 242, 254, 0.86) 100%);
+  background: linear-gradient(165deg, rgba(236, 253, 245, 0.88) 0%, rgba(224, 247, 250, 0.86) 55%, rgba(224, 242, 254, 0.88) 100%);
   backdrop-filter: blur(24px) saturate(175%);
   -webkit-backdrop-filter: blur(24px) saturate(175%);
-  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
   box-shadow:
     0 24px 48px -18px rgba(13, 148, 136, 0.2),
     0 10px 22px -10px rgba(14, 116, 144, 0.12),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
-    inset 0 -2px 5px rgba(13, 148, 136, 0.06);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98);
 }
 
 .glass-mint-active {
@@ -49,6 +49,58 @@
     inset 0 1.5px 1px rgba(255, 255, 255, 0.55);
 }
 
+/* Floating Aurora Topbar (Interactive Campus Hub) */
+.aurora-topbar {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.9), rgba(248, 251, 255, 0.84));
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border: 1.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 18px 42px -16px rgba(15, 38, 92, 0.16),
+    0 6px 16px -6px rgba(14, 165, 233, 0.1),
+    inset 0 1.5px 1px rgba(255, 255, 255, 1);
+}
+
+.aurora-nav-active {
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 52%, #0ea5e9 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    0 10px 22px -6px rgba(37, 99, 235, 0.52),
+    0 4px 10px -2px rgba(14, 165, 233, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* Aurora Executive Midnight-Indigo Hero Banner */
+.aurora-hero {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.24), transparent 45%),
+    radial-gradient(circle at 88% 22%, rgba(45, 212, 191, 0.22), transparent 42%),
+    linear-gradient(125deg, #0b132b 0%, #0f172a 38%, #1e3a8a 78%, #0f4c81 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 26px 54px -18px rgba(15, 23, 42, 0.55),
+    0 10px 24px -10px rgba(30, 58, 138, 0.42),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.24);
+}
+
+/* Translucent Executive KPI Card inside Hero */
+.aurora-kpi-card {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 18px 34px -14px rgba(9, 17, 42, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.aurora-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 22px 40px -14px rgba(9, 17, 42, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
 .glass-royal-item {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.14));
   border: 1px solid rgba(255, 255, 255, 0.45);
@@ -57,127 +109,145 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
-/* Smoky & Luminous 3D Frosted Glass Panels */
+/* Luminous Pearl Bento Glass Panels */
 .glass-panel {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(248, 251, 255, 0.52));
-  backdrop-filter: blur(24px) saturate(175%);
-  -webkit-backdrop-filter: blur(24px) saturate(175%);
-  border: 1.5px solid rgba(255, 255, 255, 0.82);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.9), rgba(248, 251, 255, 0.8));
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
   box-shadow:
-    0 24px 48px -18px rgba(15, 42, 92, 0.28),
-    0 10px 22px -10px rgba(15, 42, 92, 0.15),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
-    inset 0 -2px 5px rgba(15, 42, 92, 0.06);
+    0 20px 44px -18px rgba(15, 42, 92, 0.16),
+    0 8px 18px -8px rgba(15, 42, 92, 0.08),
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -2px 5px rgba(15, 42, 92, 0.03);
 }
 
 .glass-smoke {
-  background: linear-gradient(145deg, rgba(51, 65, 85, 0.44), rgba(30, 41, 59, 0.34));
-  backdrop-filter: blur(24px) saturate(165%);
-  -webkit-backdrop-filter: blur(24px) saturate(165%);
-  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 75%, #0f4c81 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
   box-shadow:
-    0 22px 44px -16px rgba(15, 23, 42, 0.38),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
-    inset 0 -2px 4px rgba(15, 23, 42, 0.22);
+    0 22px 44px -16px rgba(15, 23, 42, 0.42),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.28);
 }
 
 .glass-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.76), rgba(255, 255, 255, 0.56));
-  backdrop-filter: blur(20px) saturate(170%);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
-  border: 1.5px solid rgba(255, 255, 255, 0.84);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.92), rgba(248, 250, 255, 0.82));
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1.5px solid rgba(255, 255, 255, 0.94);
   box-shadow:
-    0 20px 38px -14px rgba(18, 52, 108, 0.22),
-    0 8px 16px -6px rgba(18, 52, 108, 0.11),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -2px 4px rgba(18, 52, 108, 0.05);
+    0 14px 30px -14px rgba(18, 52, 108, 0.15),
+    0 6px 14px -6px rgba(18, 52, 108, 0.07),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1);
   transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
 }
 
 .glass-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(255, 255, 255, 0.98);
+  transform: translateY(-2px);
+  border-color: rgba(186, 230, 253, 0.95);
   box-shadow:
-    0 26px 46px -14px rgba(18, 52, 108, 0.28),
-    0 12px 22px -8px rgba(18, 52, 108, 0.14),
+    0 22px 38px -14px rgba(18, 52, 108, 0.2),
+    0 10px 18px -8px rgba(14, 165, 233, 0.12),
     inset 0 2px 0 rgba(255, 255, 255, 1);
 }
 
-/* Color-Tinted 3D Glass Classroom Pods */
-.pod-amber {
-  background: linear-gradient(145deg, rgba(245, 158, 11, 0.42), rgba(217, 119, 6, 0.28));
-  backdrop-filter: blur(20px) saturate(175%);
-  border: 1.5px solid rgba(253, 230, 138, 0.72);
-  box-shadow: 0 20px 36px -14px rgba(180, 83, 9, 0.34), inset 0 1.5px 1px rgba(255, 255, 255, 0.75);
+/* Pastel 3D Campus Classroom Pods (Crisp, Airy, High-Contrast) */
+.pod-mint,
+.pod-emerald {
+  background: linear-gradient(145deg, rgba(236, 253, 245, 0.96), rgba(209, 250, 229, 0.86));
+  border: 1.5px solid rgba(110, 231, 183, 0.72);
+  box-shadow:
+    0 16px 30px -14px rgba(5, 150, 105, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
 }
 
 .pod-sky {
-  background: linear-gradient(145deg, rgba(56, 189, 248, 0.42), rgba(14, 165, 233, 0.28));
-  backdrop-filter: blur(20px) saturate(175%);
-  border: 1.5px solid rgba(186, 230, 253, 0.78);
-  box-shadow: 0 20px 36px -14px rgba(3, 105, 161, 0.34), inset 0 1.5px 1px rgba(255, 255, 255, 0.75);
+  background: linear-gradient(145deg, rgba(240, 249, 255, 0.96), rgba(224, 242, 254, 0.88));
+  border: 1.5px solid rgba(125, 211, 252, 0.78);
+  box-shadow:
+    0 16px 30px -14px rgba(2, 132, 199, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
+}
+
+.pod-amber {
+  background: linear-gradient(145deg, rgba(255, 251, 235, 0.96), rgba(254, 243, 199, 0.88));
+  border: 1.5px solid rgba(252, 211, 77, 0.78);
+  box-shadow:
+    0 16px 30px -14px rgba(217, 119, 6, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
 }
 
 .pod-violet {
-  background: linear-gradient(145deg, rgba(168, 85, 247, 0.4), rgba(139, 92, 246, 0.26));
-  backdrop-filter: blur(20px) saturate(175%);
-  border: 1.5px solid rgba(233, 213, 255, 0.75);
-  box-shadow: 0 20px 36px -14px rgba(109, 40, 217, 0.32), inset 0 1.5px 1px rgba(255, 255, 255, 0.75);
+  background: linear-gradient(145deg, rgba(245, 243, 255, 0.96), rgba(237, 233, 254, 0.88));
+  border: 1.5px solid rgba(196, 181, 253, 0.78);
+  box-shadow:
+    0 16px 30px -14px rgba(124, 58, 237, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
 }
 
-.pod-emerald {
-  background: linear-gradient(145deg, rgba(16, 185, 129, 0.4), rgba(5, 150, 105, 0.26));
-  backdrop-filter: blur(20px) saturate(175%);
-  border: 1.5px solid rgba(167, 243, 208, 0.75);
-  box-shadow: 0 20px 36px -14px rgba(4, 120, 87, 0.32), inset 0 1.5px 1px rgba(255, 255, 255, 0.75);
+.pod-rose {
+  background: linear-gradient(145deg, rgba(255, 241, 242, 0.96), rgba(255, 228, 230, 0.88));
+  border: 1.5px solid rgba(253, 164, 175, 0.78);
+  box-shadow:
+    0 16px 30px -14px rgba(225, 29, 72, 0.2),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
 }
 
-.pod-amber, .pod-sky, .pod-violet, .pod-emerald {
+.pod-mint,
+.pod-emerald,
+.pod-sky,
+.pod-amber,
+.pod-violet,
+.pod-rose {
   transition: transform 0.22s ease, box-shadow 0.22s ease;
 }
 
-.pod-amber:hover, .pod-sky:hover, .pod-violet:hover, .pod-emerald:hover {
-  transform: translateY(-4px);
+.pod-mint:hover,
+.pod-emerald:hover,
+.pod-sky:hover,
+.pod-amber:hover,
+.pod-violet:hover,
+.pod-rose:hover {
+  transform: translateY(-3px);
 }
 
 .glass-subcard {
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.72), rgba(248, 251, 255, 0.48));
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.9), rgba(248, 251, 255, 0.74));
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(226, 232, 240, 0.9);
   box-shadow:
-    0 8px 20px -10px rgba(15, 55, 110, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    0 8px 18px -10px rgba(15, 55, 110, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .glass-input {
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(148, 184, 224, 0.5);
+  border: 1px solid rgba(148, 163, 184, 0.45);
   box-shadow:
-    inset 0 2px 4px rgba(15, 55, 110, 0.06),
+    inset 0 1px 2px rgba(15, 55, 110, 0.05),
     0 1px 0 rgba(255, 255, 255, 0.85);
   transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
 .glass-input:focus {
   outline: none;
-  background: rgba(255, 255, 255, 0.95);
-  border-color: #0284c7;
+  background: #ffffff;
+  border-color: #2563eb;
   box-shadow:
-    0 0 0 3px rgba(14, 165, 233, 0.22),
+    0 0 0 3px rgba(37, 99, 235, 0.18),
     inset 0 1px 2px rgba(15, 55, 110, 0.04);
 }
 
 .glass-btn-primary {
-  background: linear-gradient(135deg, #38bdf8 0%, #2563eb 55%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 55%, #0ea5e9 100%);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.35);
   box-shadow:
-    0 12px 24px -8px rgba(37, 99, 235, 0.52),
-    0 4px 10px -2px rgba(56, 189, 248, 0.34),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.5),
-    inset 0 -2px 3px rgba(10, 28, 84, 0.25);
+    0 12px 24px -8px rgba(37, 99, 235, 0.48),
+    0 4px 10px -2px rgba(14, 165, 233, 0.28),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.45);
   transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
 }
 
@@ -185,25 +255,25 @@
   transform: translateY(-1px);
   filter: brightness(1.06);
   box-shadow:
-    0 16px 28px -8px rgba(37, 99, 235, 0.6),
-    0 6px 12px -2px rgba(56, 189, 248, 0.4),
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.6);
+    0 16px 28px -8px rgba(37, 99, 235, 0.56),
+    0 6px 12px -2px rgba(14, 165, 233, 0.36),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.55);
 }
 
 .logo-3d-medallion {
   background: radial-gradient(circle at 30% 25%, #ffffff 0%, #f0f7ff 70%, #dbeafe 100%);
   border: 2.5px solid rgba(255, 255, 255, 0.95);
   box-shadow:
-    0 18px 34px -10px rgba(15, 38, 102, 0.42),
-    0 6px 14px -4px rgba(56, 189, 248, 0.32),
+    0 14px 28px -10px rgba(15, 38, 102, 0.36),
+    0 6px 14px -4px rgba(56, 189, 248, 0.28),
     inset 0 2px 3px rgba(255, 255, 255, 1);
 }
 
 .icon-3d-badge {
   box-shadow:
-    0 10px 20px -6px rgba(15, 58, 120, 0.32),
+    0 10px 20px -6px rgba(15, 58, 120, 0.28),
     inset 0 1.5px 1px rgba(255, 255, 255, 0.55),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.15);
+    inset 0 -2px 3px rgba(0, 0, 0, 0.12);
 }
 
 .glass-bubble {

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { CalendarCheck2 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type { AttendanceRecord, Child, Classroom } from "../types";
@@ -59,39 +60,48 @@ export const AttendancePage: React.FC = () => {
       (roomFilter === "ALL" || String(c.classroom_id) === roomFilter)
   );
 
+  const presentCount = records.filter((r) => r.status === "PRESENT").length;
+  const lateCount = records.filter((r) => r.status === "LATE").length;
+  const absentCount = records.filter((r) => r.status === "ABSENT").length;
+
   return (
     <div className="space-y-6">
-      <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-extrabold text-slate-900">Attendance & Check-In / Out</h2>
-          <p className="text-sm text-slate-600">
-            Track daily attendance, arrival times, and authorized drop-off/pick-up guardians.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={roomFilter}
-            onChange={(e) => setRoomFilter(e.target.value)}
-            className="glass-input rounded-2xl px-3.5 py-2 text-sm"
-          >
-            <option value="ALL">All Classrooms</option>
-            {classrooms.map((r) => (
-              <option key={r.id} value={String(r.id)}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-          <div className="glass-input flex items-center gap-2 rounded-2xl px-3.5 py-2">
-            <CalendarCheck2 className="h-4 w-4 text-sky-600" />
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="bg-transparent text-sm font-semibold text-slate-700 focus:outline-none"
-            />
+      <PageHeroBanner
+        eyebrow="Daily Check-In / Out"
+        title="Attendance & Guardian Log"
+        subtitle="Track daily attendance, arrival times, and authorized drop-off/pick-up guardians."
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={roomFilter}
+              onChange={(e) => setRoomFilter(e.target.value)}
+              className="rounded-2xl bg-white/95 px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none"
+            >
+              <option value="ALL">All Classrooms</option>
+              {classrooms.map((r) => (
+                <option key={r.id} value={String(r.id)}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+            <div className="flex items-center gap-2 rounded-2xl bg-white/95 px-3.5 py-2 text-slate-800">
+              <CalendarCheck2 className="h-4 w-4 text-blue-600" />
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="bg-transparent text-xs sm:text-sm font-bold text-slate-800 focus:outline-none"
+              />
+            </div>
           </div>
-        </div>
-      </div>
+        }
+        stats={[
+          { label: "Visible Roster", value: visibleChildren.length, tone: "cyan" },
+          { label: "Present", value: presentCount, tone: "emerald" },
+          { label: "Late Arrivals", value: lateCount, tone: "amber" },
+          { label: "Absent", value: absentCount, tone: "rose" },
+        ]}
+      />
 
       <div className="glass-panel rounded-3xl overflow-hidden">
         <div className="overflow-x-auto">

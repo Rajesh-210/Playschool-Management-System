@@ -9,6 +9,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 import { useAuth } from "../context/AuthContext";
 import type { Child, Classroom, DailyLog } from "../types";
 
@@ -88,27 +89,33 @@ export const DailyLogsPage: React.FC = () => {
     (log) => roomFilter === "ALL" || log.classroom_name === roomFilter
   );
 
+  const happyCount = logs.filter((l) => l.mood === "Happy").length;
+  const fullMealCount = logs.filter((l) => l.meal_status === "All").length;
+
   return (
     <div className="space-y-6">
-      <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-extrabold text-slate-900">Parent Daily Activity Diary</h2>
-          <p className="text-sm text-slate-600">
-            Meals, naps, potty updates, mood, and classroom learning highlights shared with parents.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canCreate && (
+      <PageHeroBanner
+        eyebrow="Child Wellness & Activities"
+        title="Parent Daily Activity Diary"
+        subtitle="Meals, naps, potty updates, mood, and classroom learning highlights shared with parents."
+        actions={
+          canCreate ? (
             <button
               onClick={() => setShowForm((s) => !s)}
-              className="glass-btn-primary inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-sm font-bold"
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 border border-white/30 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg hover:brightness-110 transition"
             >
               <Plus className="h-4 w-4" />
               {showForm ? "Close" : "Add Entry"}
             </button>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+        stats={[
+          { label: "Total Entries", value: logs.length, tone: "cyan" },
+          { label: "Happy Mood", value: happyCount, tone: "amber" },
+          { label: "Full Meals", value: fullMealCount, tone: "emerald" },
+          { label: "Classrooms", value: classrooms.length, tone: "cyan" },
+        ]}
+      />
 
       {/* Classroom Filter Pills */}
       <div className="flex flex-wrap gap-2">

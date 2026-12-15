@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Plus, Shield, UserCheck, UserX } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type { User, UserRole } from "../types";
@@ -65,37 +66,46 @@ export const UsersPage: React.FC = () => {
 
   const filtered = users.filter((u) => roleFilter === "ALL" || u.role === roleFilter);
 
+  const teacherCount = users.filter((u) => u.role === "TEACHER").length;
+  const parentCount = users.filter((u) => u.role === "PARENT").length;
+  const activeUsersCount = users.filter((u) => u.is_active).length;
+
   return (
     <div className="space-y-6">
-      <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-extrabold text-slate-900">Staff & Parent Directory</h2>
-          <p className="text-sm text-slate-600">
-            Create teacher/parent accounts and manage portal access.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="glass-input rounded-2xl px-3.5 py-2 text-sm"
-          >
-            <option value="ALL">All Roles</option>
-            <option value="ADMIN">Admins</option>
-            <option value="TEACHER">Teachers</option>
-            <option value="PARENT">Parents</option>
-          </select>
-          {currentUser?.role === "ADMIN" && (
-            <button
-              onClick={() => setShowForm((s) => !s)}
-              className="glass-btn-primary inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-sm font-bold"
+      <PageHeroBanner
+        eyebrow="Role & Access Directory"
+        title="Staff & Parent Directory"
+        subtitle="Create teacher/parent accounts and manage portal access."
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="rounded-2xl bg-white/95 px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none"
             >
-              <Plus className="h-4 w-4" />
-              {showForm ? "Close" : "Add Staff / Parent"}
-            </button>
-          )}
-        </div>
-      </div>
+              <option value="ALL">All Roles</option>
+              <option value="ADMIN">Admins</option>
+              <option value="TEACHER">Teachers</option>
+              <option value="PARENT">Parents</option>
+            </select>
+            {currentUser?.role === "ADMIN" && (
+              <button
+                onClick={() => setShowForm((s) => !s)}
+                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 border border-white/30 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg hover:brightness-110 transition"
+              >
+                <Plus className="h-4 w-4" />
+                {showForm ? "Close" : "Add Staff / Parent"}
+              </button>
+            )}
+          </div>
+        }
+        stats={[
+          { label: "Total Accounts", value: users.length, tone: "cyan" },
+          { label: "Teachers", value: teacherCount, tone: "emerald" },
+          { label: "Parents", value: parentCount, tone: "amber" },
+          { label: "Active Access", value: activeUsersCount, tone: "emerald" },
+        ]}
+      />
 
       {error && (
         <div className="rounded-2xl bg-rose-500/15 border border-rose-300/70 px-4 py-2.5 text-sm font-semibold text-rose-800">

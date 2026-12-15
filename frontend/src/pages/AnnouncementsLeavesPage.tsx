@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { CalendarOff, Megaphone, Plus } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import type { Announcement, Child, Classroom, LeaveRequest } from "../types";
@@ -80,8 +81,24 @@ export const AnnouncementsLeavesPage: React.FC = () => {
     await loadData();
   };
 
+  const pendingCount = leaves.filter((l) => l.status === "PENDING").length;
+  const approvedCount = leaves.filter((l) => l.status === "APPROVED").length;
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="space-y-6">
+      <PageHeroBanner
+        eyebrow="Campus Communication"
+        title="Notices & Leave Approvals"
+        subtitle="Publish school-wide or classroom notices and review parent leave applications."
+        stats={[
+          { label: "Active Notices", value: announcements.length, tone: "cyan" },
+          { label: "Pending Leaves", value: pendingCount, tone: "amber" },
+          { label: "Approved Leaves", value: approvedCount, tone: "emerald" },
+          { label: "Classrooms", value: classrooms.length, tone: "cyan" },
+        ]}
+      />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div className="space-y-4">
         <div className="glass-panel rounded-3xl p-4 flex items-center gap-3">
           <div className="icon-3d-badge h-9 w-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center">
@@ -229,6 +246,7 @@ export const AnnouncementsLeavesPage: React.FC = () => {
             </div>
           ))}
         </div>
+      </div>
       </div>
     </div>
   );
