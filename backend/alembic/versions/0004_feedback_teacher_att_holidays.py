@@ -1,6 +1,6 @@
 """Add parent feedback, teacher attendance, holidays calendar, and fee reminder logs
 
-Revision ID: 0004_feedback_teacher_att_holidays
+Revision ID: 0004_feedback_holidays_att
 Revises: 0003_widen_billing_month
 Create Date: 2026-12-15
 """
@@ -11,7 +11,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision: str = "0004_feedback_teacher_att_holidays"
+revision: str = "0004_feedback_holidays_att"
 down_revision: Union[str, None] = "0003_widen_billing_month"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None

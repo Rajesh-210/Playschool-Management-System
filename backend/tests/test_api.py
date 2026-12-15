@@ -57,7 +57,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0004_feedback_teacher_att_holidays"
+        assert version_row[0] == "0004_feedback_holidays_att"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
