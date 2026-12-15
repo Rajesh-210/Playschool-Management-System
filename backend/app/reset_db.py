@@ -1,11 +1,13 @@
 """Reset database to a clean production state (1 Admin + 9 Standards, zero demo records)."""
 
+from datetime import date
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.migrate import run_migrations
 from app.models import (
+    AcademicYear,
     AdmissionEnquiry,
     Announcement,
     Attendance,
@@ -17,6 +19,7 @@ from app.models import (
     Holiday,
     LeaveRequest,
     ParentFeedback,
+    Subject,
     TeacherAttendance,
     User,
 )
@@ -50,9 +53,23 @@ def ensure_minimal_admin_and_classrooms(db: Session) -> None:
         db.commit()
         _ensure_primary_classrooms(db)
 
+    if db.scalar(select(AcademicYear.id).limit(1)) is None:
+        db.add(
+            AcademicYear(
+                name="2026-27",
+                start_date=date(2026, 6, 1),
+                end_date=date(2027, 4, 30),
+                is_current=True,
+                is_active=True,
+            )
+        )
+        db.commit()
+
 
 def reset_to_clean_school(db: Session) -> None:
-    """Delete all students, parents, teachers, logs, fees, feedback, holidays, and enquiries while keeping Admin + classrooms."""
+    """Delete all students, parents, teachers, logs, fees, subjects, feedback, holidays, and enquiries while keeping Admin + classrooms."""
+    db.execute(delete(Subject))
+    db.execute(delete(AcademicYear))
     db.execute(delete(FeeReminderLog))
     db.execute(delete(ParentFeedback))
     db.execute(delete(TeacherAttendance))

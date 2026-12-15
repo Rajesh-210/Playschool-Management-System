@@ -251,3 +251,33 @@ export interface FeeReminderDispatchResult {
   email_sent_count: number;
   reminders: FeeReminder[];
 }
+
+export type AssessmentType = "MARKS" | "GRADE_SKILL";
+
+export interface AcademicYear {
+  id: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface Subject {
+  id: number;
+  academic_year_id: number;
+  academic_year_name: string;
+  classroom_id: number;
+  classroom_name: string;
+  program_level: string;
+  teacher_id: number | null;
+  teacher_name: string | null;
+  name: string;
+  code: string;
+  assessment_type: AssessmentType;
+  max_marks: number;
+  passing_marks: number;
+  is_active: boolean;
+  created_at: string;
+}

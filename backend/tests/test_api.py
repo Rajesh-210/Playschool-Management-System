@@ -57,7 +57,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0006_feedback_teacher_id"
+        assert version_row[0] == "0007_academic_foundation"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -519,6 +519,108 @@ def test_feedback_teacher_attendance_holidays_and_fee_reminders(client: TestClie
     )
     assert bad_edit_phone.status_code == 422
 
+    # 10. Phase 1 Academic Foundation: Academic Years, Class-wise Subjects, Teacher Assignments & RBAC
+    years_res = client.get("/api/v1/academics/years", headers=admin_headers)
+    assert years_res.status_code == 200
+    assert any(y["name"] == "2026-27" and y["is_current"] for y in years_res.json())
+    year_1_id = years_res.json()[0]["id"]
+
+    # Create a second historical/upcoming academic year without overwriting 2026-27
+    new_year = client.post(
+        "/api/v1/academics/years",
+        headers=admin_headers,
+        json={
+            "name": "2027-28",
+            "start_date": "2027-06-01",
+            "end_date": "2028-04-30",
+            "is_current": False,
+        },
+    )
+    assert new_year.status_code == 201
+    assert client.post(
+        "/api/v1/academics/years",
+        headers=teacher_headers,
+        json={"name": "2028-29", "start_date": "2028-06-01", "end_date": "2029-04-30"},
+    ).status_code == 403
+
+    # Seed recommended Kindergarten (GRADE_SKILL) & 1st-5th Std (MARKS) subjects
+    seeded_subs = client.post(
+        "/api/v1/academics/subjects/seed-defaults",
+        headers=admin_headers,
+        json={"academic_year_id": year_1_id},
+    )
+    assert seeded_subs.status_code == 200
+    sub_list = seeded_subs.json()
+    assert any(s["program_level"] == "Playgroup" and s["assessment_type"] == "GRADE_SKILL" for s in sub_list)
+    assert any(
+        s["program_level"] == "5th Std" and s["assessment_type"] == "MARKS" and s["max_marks"] == 100
+        for s in sub_list
+    )
+
+    # Validation: passing_marks > max_marks rejected; duplicate rejected
+    bad_sub = client.post(
+        "/api/v1/academics/subjects",
+        headers=admin_headers,
+        json={
+            "academic_year_id": year_1_id,
+            "classroom_id": 5,
+            "name": "Robotics",
+            "assessment_type": "MARKS",
+            "max_marks": 50,
+            "passing_marks": 60,
+        },
+    )
+    assert bad_sub.status_code == 400
+
+    custom_sub = client.post(
+        "/api/v1/academics/subjects",
+        headers=admin_headers,
+        json={
+            "academic_year_id": year_1_id,
+            "classroom_id": 5,
+            "teacher_id": teacher_id,
+            "name": "Vedic Maths",
+            "code": "VM-1",
+            "assessment_type": "MARKS",
+            "max_marks": 50,
+            "passing_marks": 18,
+        },
+    )
+    assert custom_sub.status_code == 201
+    custom_sub_id = custom_sub.json()["id"]
+
+    # Teacher & Parent cannot create, edit, or delete subjects
+    assert (
+        client.patch(
+            f"/api/v1/academics/subjects/{custom_sub_id}",
+            headers=teacher_headers,
+            json={"max_marks": 80},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.delete(f"/api/v1/academics/subjects/{custom_sub_id}", headers=parent_headers).status_code
+        == 403
+    )
+
+    # Parent sees only active subjects for their own linked children's classes (classrooms 1 & 2)
+    parent_subs = client.get(
+        f"/api/v1/academics/subjects?academic_year_id={year_1_id}",
+        headers=parent_headers,
+    )
+    assert parent_subs.status_code == 200
+    assert all(s["classroom_id"] in {1, 2} for s in parent_subs.json())
+
+    # Admin updates & deletes custom subject
+    upd_sub = client.patch(
+        f"/api/v1/academics/subjects/{custom_sub_id}",
+        headers=admin_headers,
+        json={"max_marks": 100, "passing_marks": 35, "is_active": False},
+    )
+    assert upd_sub.status_code == 200
+    assert upd_sub.json()["is_active"] is False
+    assert client.delete(f"/api/v1/academics/subjects/{custom_sub_id}", headers=admin_headers).status_code == 200
+
 
 def test_public_enquiry_conversion_and_user_management(client: TestClient):
     enq_res = client.post(
@@ -683,12 +785,23 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
         assert inv1.total_amount == Decimal("32000.00")
         assert inv1.admission_fee == Decimal("5000.00")
 
-        # Verify clean production reset keeps only ADMIN + classrooms
-        from app.models import Child, FeeReminderLog, Holiday, ParentFeedback, TeacherAttendance, User
+        # Verify clean production reset keeps only ADMIN + classrooms + default AcademicYear
+        from app.models import (
+            AcademicYear,
+            Child,
+            FeeReminderLog,
+            Holiday,
+            ParentFeedback,
+            Subject,
+            TeacherAttendance,
+            User,
+        )
         from app.reset_db import reset_to_clean_school
 
         reset_to_clean_school(db)
         assert db.scalar(select(Child.id).limit(1)) is None
+        assert db.scalar(select(Subject.id).limit(1)) is None
+        assert db.scalar(select(AcademicYear.id).limit(1)) is not None
         assert db.scalar(select(ParentFeedback.id).limit(1)) is None
         assert db.scalar(select(TeacherAttendance.id).limit(1)) is None
         assert db.scalar(select(Holiday.id).limit(1)) is None

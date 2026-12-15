@@ -58,6 +58,7 @@ FeedbackStatus = Literal["OPEN", "IN_REVIEW", "RESOLVED"]
 TeacherAttendanceStatus = Literal["PRESENT", "LATE", "HALF_DAY", "ABSENT"]
 HolidayCategory = Literal["National", "Festival", "School Event", "Vacation"]
 ReminderUrgency = Literal["DUE_SOON", "DUE_TODAY", "OVERDUE"]
+AssessmentType = Literal["MARKS", "GRADE_SKILL"]
 
 
 class TokenResponse(BaseModel):
@@ -529,3 +530,73 @@ class FeeReminderDispatchOut(BaseModel):
     dispatched_count: int
     email_sent_count: int
     reminders: list[FeeReminderOut]
+
+
+class AcademicYearCreate(BaseModel):
+    name: str = Field(min_length=4, max_length=30)
+    start_date: date
+    end_date: date
+    is_current: bool = False
+    is_active: bool = True
+
+
+class AcademicYearUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=4, max_length=30)
+    start_date: date | None = None
+    end_date: date | None = None
+    is_current: bool | None = None
+    is_active: bool | None = None
+
+
+class AcademicYearOut(AcademicYearCreate):
+    id: int
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SubjectCreate(BaseModel):
+    academic_year_id: int
+    classroom_id: int
+    teacher_id: int | None = None
+    name: str = Field(min_length=2, max_length=100)
+    code: str = Field(default="", max_length=24)
+    assessment_type: AssessmentType = "MARKS"
+    max_marks: int = Field(default=100, ge=0, le=1000)
+    passing_marks: int = Field(default=35, ge=0, le=1000)
+    is_active: bool = True
+
+
+class SubjectUpdate(BaseModel):
+    classroom_id: int | None = None
+    teacher_id: int | None = None
+    clear_teacher: bool = False
+    name: str | None = Field(default=None, min_length=2, max_length=100)
+    code: str | None = Field(default=None, max_length=24)
+    assessment_type: AssessmentType | None = None
+    max_marks: int | None = Field(default=None, ge=0, le=1000)
+    passing_marks: int | None = Field(default=None, ge=0, le=1000)
+    is_active: bool | None = None
+
+
+class SubjectOut(BaseModel):
+    id: int
+    academic_year_id: int
+    academic_year_name: str = ""
+    classroom_id: int
+    classroom_name: str = ""
+    program_level: str = ""
+    teacher_id: int | None = None
+    teacher_name: str | None = None
+    name: str
+    code: str
+    assessment_type: AssessmentType
+    max_marks: int
+    passing_marks: int
+    is_active: bool
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SubjectSeedRequest(BaseModel):
+    academic_year_id: int
+    classroom_id: int | None = None

@@ -280,3 +280,50 @@ class FeeReminderLog(Base):
     channel: Mapped[str] = mapped_column(String(30), nullable=False, default="IN_APP")
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
+
+class AcademicYear(Base):
+    """Academic year configuration preserving multi-year historical academic records."""
+
+    __tablename__ = "academic_years"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)  # e.g. 2026-27
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    subjects: Mapped[list["Subject"]] = relationship(
+        "Subject", back_populates="academic_year", cascade="all, delete-orphan"
+    )
+
+
+class Subject(Base):
+    """Class-wise and year-wise subject configuration with assigned teacher."""
+
+    __tablename__ = "subjects"
+    __table_args__ = (
+        UniqueConstraint("academic_year_id", "classroom_id", "name", name="uq_subject_year_class_name"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    academic_year_id: Mapped[int] = mapped_column(
+        ForeignKey("academic_years.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    classroom_id: Mapped[int] = mapped_column(
+        ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    teacher_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    code: Mapped[str] = mapped_column(String(24), nullable=False, default="")
+    assessment_type: Mapped[str] = mapped_column(String(20), nullable=False, default="MARKS")  # MARKS, GRADE_SKILL
+    max_marks: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    passing_marks: Mapped[int] = mapped_column(Integer, nullable=False, default=35)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    academic_year: Mapped["AcademicYear"] = relationship("AcademicYear", back_populates="subjects")
+    classroom: Mapped["Classroom"] = relationship("Classroom")
+    teacher: Mapped["User | None"] = relationship("User")
+

@@ -11,6 +11,7 @@ from app.database import SessionLocal
 from app.migrate import run_migrations
 from app.reset_db import ensure_minimal_admin_and_classrooms
 from app.routers import (
+    academics,
     announcements,
     attendance,
     auth,
@@ -124,3 +125,4 @@ app.include_router(enquiries.router, prefix=api_prefix)
 app.include_router(feedback.router, prefix=api_prefix)
 app.include_router(teacher_attendance.router, prefix=api_prefix)
 app.include_router(holidays.router, prefix=api_prefix)
+app.include_router(academics.router, prefix=api_prefix)
