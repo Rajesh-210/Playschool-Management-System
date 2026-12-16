@@ -1374,11 +1374,13 @@ def test_activities_phase1_gallery_uploads_and_rbac(client: TestClient):
     parent_headers = _login(client, "rajesh.parent@example.com")
     other_parent_headers = _login(client, "sneha.parent@example.com")
 
-    # 1. Dashboard auto-seeds the 8 unique 3D illustrative samples separately from real activities
+    # 1. Dashboard auto-seeds 12 illustrative samples (8 photos + 4 animated video reels)
     dash_res = client.get("/api/v1/activities/dashboard", headers=admin_headers)
     assert dash_res.status_code == 200
     dash = dash_res.json()
-    assert dash["sample_activities_count"] == 8
+    assert dash["sample_activities_count"] == 12
+    assert dash["total_photos"] == 8
+    assert dash["total_videos"] == 4
     assert dash["real_activities_count"] == 0
     assert len(dash["categories_catalog"]) == 15
 
@@ -1389,7 +1391,7 @@ def test_activities_phase1_gallery_uploads_and_rbac(client: TestClient):
 
     parent_promo = client.get("/api/v1/activities?gallery_scope=PROMO_SAMPLES", headers=parent_headers)
     assert parent_promo.status_code == 200
-    assert len(parent_promo.json()) == 8
+    assert len(parent_promo.json()) == 12
     assert all(item["is_sample_illustrative"] for item in parent_promo.json())
 
     # 2. Parent cannot create or upload activities (403)
@@ -1491,6 +1493,78 @@ def test_activities_phase1_gallery_uploads_and_rbac(client: TestClient):
     assert upd_m.status_code == 200
     assert upd_m.json()["title"] == "Updated Finger Paint Title"
     assert client.delete(f"/api/v1/activities/media/{media_item['id']}", headers=admin_headers).status_code == 200
+
+
+def test_activities_phase2_videos_thumbnails_and_streaming(client: TestClient):
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    teacher_headers = _login(client, "ananya.teacher@eduvedha.edu")
+    parent_headers = _login(client, "rajesh.parent@example.com")
+    other_parent_headers = _login(client, "sneha.parent@example.com")
+
+    # 1. Illustrative Animated Video Showcase lists 4 animated reels separately from real videos
+    sample_vids = client.get(
+        "/api/v1/activities/media?media_type=VIDEO&gallery_scope=PROMO_SAMPLES",
+        headers=parent_headers,
+    )
+    assert sample_vids.status_code == 200
+    assert len(sample_vids.json()) == 4
+    assert all(v["file_url"].startswith("animated://reel/") for v in sample_vids.json())
+    assert len(
+        client.get(
+            "/api/v1/activities/media?media_type=VIDEO&gallery_scope=PARENT_REAL",
+            headers=parent_headers,
+        ).json()
+    ) == 0
+
+    # 2. Teacher uploads a real MP4 video + thumbnail to Nursery activity (classroom_id=2)
+    acts = client.get("/api/v1/activities?gallery_scope=PARENT_REAL", headers=admin_headers).json()
+    nursery_act = next(a for a in acts if a["classroom_id"] == 2)
+
+    mp4_stub = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + b"\x00" * 64
+    thumb_stub = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00\xff\xd9"
+    up_vid = client.post(
+        f"/api/v1/activities/{nursery_act['id']}/upload",
+        headers=teacher_headers,
+        data={"title_prefix": "Nursery Rhymes Video", "caption": "Real classroom video"},
+        files=[
+            ("files", ("rhymes.mp4", mp4_stub, "video/mp4")),
+            ("thumbnail", ("thumb.jpg", thumb_stub, "image/jpeg")),
+        ],
+    )
+    assert up_vid.status_code == 201
+    vid_item = up_vid.json()[0]
+    assert vid_item["media_type"] == "VIDEO"
+    assert vid_item["approval_status"] == "PENDING"
+    assert vid_item["thumbnail_url"].startswith("/api/v1/activities/files/")
+
+    # Before approval, Parent cannot stream video or fetch thumbnail (403)
+    assert client.get(vid_item["file_url"], headers=parent_headers).status_code == 403
+    assert client.get(vid_item["thumbnail_url"], headers=parent_headers).status_code == 403
+
+    # 3. Admin approves video -> Nursery parent streams (200 & Range 206) & gets thumbnail (200); Sneha (LKG) blocked (403)
+    rev = client.post(
+        f"/api/v1/activities/media/{vid_item['id']}/review",
+        headers=admin_headers,
+        json={"decision": "APPROVED", "publish": True, "is_featured": True},
+    )
+    assert rev.status_code == 200
+    assert rev.json()["approval_status"] == "APPROVED"
+
+    assert client.get(vid_item["thumbnail_url"], headers=parent_headers).status_code == 200
+    range_res = client.get(
+        vid_item["file_url"],
+        headers={**parent_headers, "Range": "bytes=0-15"},
+    )
+    assert range_res.status_code == 206
+    assert range_res.headers.get("accept-ranges") == "bytes"
+    assert len(range_res.content) == 16
+
+    assert client.get(vid_item["file_url"], headers=other_parent_headers).status_code == 403
+    assert client.get(vid_item["thumbnail_url"], headers=other_parent_headers).status_code == 403
+
+    # Deleting video deletes both video and thumbnail cleanly
+    assert client.delete(f"/api/v1/activities/media/{vid_item['id']}", headers=admin_headers).status_code == 200
+    assert client.get(vid_item["thumbnail_url"], headers=admin_headers).status_code == 404
 
 
 def test_public_enquiry_conversion_and_user_management(client: TestClient):

@@ -25,6 +25,7 @@ import {
 import { apiRequest, authMediaUrl } from "../api/client";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { StatusBadge } from "../components/StatusBadge";
+import { VideoGalleryPanel } from "../components/VideoGalleryPanel";
 import { SCHOOL_INFO } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
 import type {
@@ -500,7 +501,7 @@ export const ActivitiesPage: React.FC<{ initialSubTab?: ActivitiesSubTab }> = ({
   return (
     <div className="space-y-6">
       <PageHeroBanner
-        eyebrow="School Activities & Moments · Phase 1"
+        eyebrow="School Activities & Moments · Phase 1 & 2"
         title={isParent ? "My Child's Activities & School Gallery" : "School Activities & Media Gallery"}
         subtitle={
           isParent
@@ -902,18 +903,21 @@ export const ActivitiesPage: React.FC<{ initialSubTab?: ActivitiesSubTab }> = ({
         </div>
       )}
 
-      {/* 3. VIDEO GALLERY PLACEHOLDER (Phase 2) */}
+      {/* 3. VIDEO GALLERY (Phase 2) */}
       {subTab === "videos" && (
-        <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
-          <Video className="h-10 w-10 text-blue-600 mx-auto" />
-          <h3 className="text-lg font-extrabold text-slate-900">
-            Video Gallery &amp; Streaming Player
-          </h3>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto">
-            MP4/WebM activity video uploads, thumbnail generation, animated preschool video showcase,
-            and full-screen streaming playback are scheduled in <strong>Phase 2</strong>.
-          </p>
-        </div>
+        <VideoGalleryPanel
+          isAdmin={isAdmin}
+          isTeacher={isTeacher}
+          isParent={isParent}
+          userId={user?.id}
+          schoolProfile={schoolProfile}
+          classrooms={classrooms}
+          activities={activities}
+          categories={categories}
+          onRefresh={loadAll}
+          onError={setError}
+          onNotice={setNotice}
+        />
       )}
 
       {/* 4. PROMOTIONAL VIDEOS STUDIO PLACEHOLDER (Phase 3) */}

@@ -121,9 +121,60 @@ ILLUSTRATIVE_SAMPLE_CATALOG = [
         "category": "Graduation Day",
         "description": "3D animated illustrative scene featuring adorable kindergarten graduation caps and imaginative fancy dress costumes.",
         "activity_date": date(2026, 12, 3),
+        "media_type": "PHOTO",
         "file_url": "/samples/graduation-fancydress.jpg",
+        "thumbnail_url": "/samples/graduation-fancydress.jpg",
+        "mime_type": "image/jpeg",
         "caption": "AI-generated 3D preschool illustrative scene · Stage Celebration",
         "is_featured": False,
+    },
+    {
+        "title": "Creative Kids Animated Reel · Art & Discovery",
+        "category": "Art and Craft",
+        "description": "Animated 3D cartoon showcase featuring Little Artists watercolour play, classroom ABC circle time, and Montessori wooden toys.",
+        "activity_date": date(2026, 12, 11),
+        "media_type": "VIDEO",
+        "file_url": "animated://reel/little-artists-studio",
+        "thumbnail_url": "/samples/art-craft.jpg",
+        "mime_type": "video/animated-reel",
+        "caption": "AI-generated 3D animated preschool video reel · Branded Showcase",
+        "is_featured": True,
+    },
+    {
+        "title": "Joyful Rhythms & Story Corner Animated Video",
+        "category": "Dance and Music",
+        "description": "Animated preschool video bringing action rhymes, music ribbons, and interactive puppet storytelling to life.",
+        "activity_date": date(2026, 12, 10),
+        "media_type": "VIDEO",
+        "file_url": "animated://reel/happy-rhythms-story",
+        "thumbnail_url": "/samples/dance-music.jpg",
+        "mime_type": "video/animated-reel",
+        "caption": "AI-generated 3D animated preschool video reel · Rhymes & Stories",
+        "is_featured": True,
+    },
+    {
+        "title": "Happy Playground & Outdoor Sports Animated Highlight",
+        "category": "Sports Day",
+        "description": "Animated campus reel showing sunny outdoor games, sensory play, and cheerful physical fitness activities.",
+        "activity_date": date(2026, 12, 9),
+        "media_type": "VIDEO",
+        "file_url": "animated://reel/playful-campus-sports",
+        "thumbnail_url": "/samples/outdoor-sports.jpg",
+        "mime_type": "video/animated-reel",
+        "caption": "AI-generated 3D animated preschool video reel · Sports & Play",
+        "is_featured": False,
+    },
+    {
+        "title": "Festivals, Annual Day & Graduation Animated Showcase",
+        "category": "Annual Day Celebrations",
+        "description": "Animated celebration reel capturing cultural stage festivities, fancy dress parade, and mini-graduation milestones.",
+        "activity_date": date(2026, 12, 8),
+        "media_type": "VIDEO",
+        "file_url": "animated://reel/festivals-graduation-joy",
+        "thumbnail_url": "/samples/festival-celebrations.jpg",
+        "mime_type": "video/animated-reel",
+        "caption": "AI-generated 3D animated preschool video reel · Celebrations",
+        "is_featured": True,
     },
 ]
 
@@ -158,16 +209,23 @@ def _teacher_room_ids(db: Session, teacher_id: int) -> list[int]:
 
 
 def _ensure_default_illustrative_samples(db: Session) -> None:
-    """Populate the 8 illustrative 3D cartoon preschool scenes idempotently on first visit."""
-    existing_sample = db.scalar(
-        select(SchoolActivity.id).where(SchoolActivity.is_sample_illustrative.is_(True)).limit(1)
+    """Populate illustrative 3D cartoon preschool sample photos and animated video reels idempotently."""
+    existing_keys = set(
+        db.execute(
+            select(ActivityMedia.title, ActivityMedia.media_type).where(
+                ActivityMedia.is_sample_illustrative.is_(True)
+            )
+        ).all()
     )
-    if existing_sample is not None:
-        return
 
+    added = False
     for item in ILLUSTRATIVE_SAMPLE_CATALOG:
+        m_type = str(item.get("media_type", "PHOTO"))
+        m_title = str(item["title"])
+        if (m_title, m_type) in existing_keys:
+            continue
         act = SchoolActivity(
-            title=str(item["title"]),
+            title=m_title,
             category=str(item["category"]),
             description=str(item["description"]),
             activity_date=item["activity_date"],  # type: ignore[arg-type]
@@ -180,15 +238,17 @@ def _ensure_default_illustrative_samples(db: Session) -> None:
         )
         db.add(act)
         db.flush()
+        f_url = str(item["file_url"])
+        t_url = str(item.get("thumbnail_url", f_url))
         db.add(
             ActivityMedia(
                 activity_id=act.id,
-                media_type="PHOTO",
-                title=str(item["title"]),
+                media_type=m_type,
+                title=m_title,
                 caption=str(item["caption"]),
-                file_url=str(item["file_url"]),
-                thumbnail_url=str(item["file_url"]),
-                mime_type="image/jpeg",
+                file_url=f_url,
+                thumbnail_url=t_url,
+                mime_type=str(item.get("mime_type", "image/jpeg")),
                 file_size_bytes=0,
                 visibility="PUBLIC_PROMO",
                 approval_status="APPROVED",
@@ -197,7 +257,10 @@ def _ensure_default_illustrative_samples(db: Session) -> None:
                 is_sample_illustrative=True,
             )
         )
-    db.commit()
+        existing_keys.add((m_title, m_type))
+        added = True
+    if added:
+        db.commit()
 
 
 def _to_media_out(media: ActivityMedia) -> ActivityMediaOut:
@@ -264,6 +327,14 @@ def _delete_stored_file(stored_filename: str) -> None:
     target = (_media_root() / stored_filename).resolve()
     if target.parent == _media_root() and target.is_file():
         target.unlink(missing_ok=True)
+
+
+def _delete_media_files(media: ActivityMedia) -> None:
+    _delete_stored_file(media.stored_filename)
+    if media.thumbnail_url and media.thumbnail_url.startswith("/api/v1/activities/files/"):
+        thumb_name = media.thumbnail_url.rsplit("/", 1)[-1]
+        if thumb_name != media.stored_filename:
+            _delete_stored_file(thumb_name)
 
 
 def _scope_activities_for_user(
@@ -581,7 +652,7 @@ def delete_activity(
         raise HTTPException(status_code=403, detail="Only Admin can delete approved activities")
 
     for media in act.media_items:
-        _delete_stored_file(media.stored_filename)
+        _delete_media_files(media)
     db.delete(act)
     db.commit()
     return {"message": "Activity deleted successfully"}
@@ -611,13 +682,14 @@ def seed_illustrative_samples(
 async def upload_activity_media(
     activity_id: int,
     files: list[UploadFile] = File(...),
+    thumbnail: UploadFile | None = File(default=None),
     title_prefix: str = Form(default=""),
     caption: str = Form(default=""),
     visibility: str = Form(default=""),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("ADMIN", "TEACHER")),
 ) -> list[ActivityMediaOut]:
-    """Upload one or multiple photos/videos into an activity with size & type validation."""
+    """Upload one or multiple photos/videos (with optional auto-captured video thumbnail)."""
     act = db.scalar(
         select(SchoolActivity)
         .options(joinedload(SchoolActivity.classroom))
@@ -635,6 +707,18 @@ async def upload_activity_media(
 
     created_ids: list[int] = []
     root = _media_root()
+
+    uploaded_thumb_url = ""
+    if thumbnail is not None and thumbnail.filename:
+        t_ext = Path(thumbnail.filename).suffix.lower() or ".jpg"
+        if t_ext in IMAGE_EXTS:
+            t_bytes = await thumbnail.read()
+            if 0 < len(t_bytes) <= 5 * 1024 * 1024:
+                t_stored = f"{uuid.uuid4().hex}{t_ext}"
+                t_dest = (root / t_stored).resolve()
+                if t_dest.parent == root:
+                    t_dest.write_bytes(t_bytes)
+                    uploaded_thumb_url = f"/api/v1/activities/files/{t_stored}"
 
     for idx, up in enumerate(files, start=1):
         orig_name = up.filename or f"upload_{idx}"
@@ -679,7 +763,7 @@ async def upload_activity_media(
             caption=caption.strip(),
             file_url=file_url,
             stored_filename=stored,
-            thumbnail_url=file_url if media_type == "PHOTO" else "",
+            thumbnail_url=file_url if media_type == "PHOTO" else uploaded_thumb_url,
             mime_type=up.content_type or default_mime,
             file_size_bytes=len(data),
             visibility=eff_visibility,
@@ -824,7 +908,7 @@ def delete_media_item(
     ):
         raise HTTPException(status_code=403, detail="Only Admin can delete approved media")
 
-    _delete_stored_file(media.stored_filename)
+    _delete_media_files(media)
     db.delete(media)
     db.commit()
     return {"message": "Media item deleted successfully"}
@@ -845,7 +929,12 @@ def serve_activity_file(
     media = db.scalar(
         select(ActivityMedia)
         .options(joinedload(ActivityMedia.activity))
-        .where(ActivityMedia.stored_filename == stored_filename)
+        .where(
+            or_(
+                ActivityMedia.stored_filename == stored_filename,
+                ActivityMedia.thumbnail_url.endswith(f"/{stored_filename}"),
+            )
+        )
     )
     if not media:
         raise HTTPException(status_code=404, detail="Media file not found")
@@ -881,7 +970,12 @@ def serve_activity_file(
     if file_path.parent != _media_root() or not file_path.is_file():
         raise HTTPException(status_code=404, detail="Media binary not found on disk")
 
-    mime = media.mime_type or mimetypes.guess_type(str(file_path))[0] or "application/octet-stream"
+    is_thumb = media.stored_filename != stored_filename
+    mime = (
+        (mimetypes.guess_type(str(file_path))[0] or "image/jpeg")
+        if is_thumb
+        else (media.mime_type or mimetypes.guess_type(str(file_path))[0] or "application/octet-stream")
+    )
     range_header = request.headers.get("range")
     file_size = file_path.stat().st_size
 
