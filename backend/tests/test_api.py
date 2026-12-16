@@ -68,7 +68,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0012_promo_studio"
+        assert version_row[0] == "0013_homepage_cms"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -1839,6 +1839,38 @@ def test_public_homepage_showcase_privacy(client: TestClient):
     pub_after = client.get("/api/v1/activities/public-showcase").json()
     assert all(m["id"] != up["id"] for m in pub_after)
     assert client.delete(f"/api/v1/activities/{priv['id']}", headers=admin_headers).status_code == 200
+
+
+def test_public_homepage_config_and_admin_update(client: TestClient):
+    res = client.get("/api/v1/homepage")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["config"]["school_name"] == "Edu Vedha International Play School"
+    assert body["config"]["hero_video_title"] == "Welcome to Our Little World of Learning"
+    assert body["config"]["admissions_open"] is True
+    assert len(body["classes"]) == 9
+    assert len(body["testimonials"]) >= 2
+    assert all(t["is_sample"] for t in body["testimonials"])
+
+    # Only Admin can update homepage config
+    parent_headers = _login(client, "rajesh.parent@example.com")
+    assert (
+        client.put(
+            "/api/v1/homepage",
+            headers=parent_headers,
+            json={"hero_badge": "Hacked"},
+        ).status_code
+        == 403
+    )
+
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    upd = client.put(
+        "/api/v1/homepage",
+        headers=admin_headers,
+        json={"school_timings": "Mon – Sat · 9:00 AM – 3:30 PM"},
+    )
+    assert upd.status_code == 200
+    assert upd.json()["school_timings"] == "Mon – Sat · 9:00 AM – 3:30 PM"
 
 
 def test_public_enquiry_conversion_and_user_management(client: TestClient):

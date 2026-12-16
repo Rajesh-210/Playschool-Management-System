@@ -605,3 +605,54 @@ class ActivityMedia(Base):
     activity: Mapped["SchoolActivity"] = relationship("SchoolActivity", back_populates="media_items")
     uploaded_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[uploaded_by])
 
+
+class HomepageConfig(Base):
+    """Singleton public homepage & school branding configuration manageable by Admin."""
+
+    __tablename__ = "school_homepage_config"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    school_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    short_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    tagline: Mapped[str] = mapped_column(String(200), nullable=False)
+    logo_url: Mapped[str] = mapped_column(String(300), nullable=False)
+    hero_badge: Mapped[str] = mapped_column(String(120), nullable=False)
+    hero_subtitle: Mapped[str] = mapped_column(Text, nullable=False)
+    hero_video_title: Mapped[str] = mapped_column(String(140), nullable=False)
+    hero_video_subtitle: Mapped[str] = mapped_column(String(220), nullable=False)
+    about_heading: Mapped[str] = mapped_column(String(140), nullable=False)
+    about_intro: Mapped[str] = mapped_column(Text, nullable=False)
+    about_vision: Mapped[str] = mapped_column(Text, nullable=False)
+    about_mission: Mapped[str] = mapped_column(Text, nullable=False)
+    about_philosophy: Mapped[str] = mapped_column(Text, nullable=False)
+    learning_environment_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    admissions_open: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    admissions_announcement: Mapped[str] = mapped_column(String(240), nullable=False)
+    address: Mapped[str] = mapped_column(String(300), nullable=False)
+    contact_phones: Mapped[str] = mapped_column(String(120), nullable=False)
+    contact_email: Mapped[str] = mapped_column(String(120), nullable=False)
+    school_timings: Mapped[str] = mapped_column(String(140), nullable=False)
+    map_embed_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    instagram_url: Mapped[str] = mapped_column(String(300), nullable=False)
+    justdial_url: Mapped[str] = mapped_column(String(400), nullable=False)
+    rating_text: Mapped[str] = mapped_column(String(20), nullable=False)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+
+class ParentTestimonial(Base):
+    """Approved parent testimonials or clearly labelled illustrative preview cards."""
+
+    __tablename__ = "parent_testimonials"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    parent_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    student_class: Mapped[str] = mapped_column(String(60), nullable=False, default="")
+    quote: Mapped[str] = mapped_column(Text, nullable=False)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_approved: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+

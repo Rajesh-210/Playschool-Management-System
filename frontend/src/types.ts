@@ -747,3 +747,58 @@ export interface ParentActivitiesPortalResponse {
   activity_announcements: ParentActivityAnnouncementItem[];
   categories_catalog: string[];
 }
+
+export interface HomepageConfigItem {
+  id: number;
+  school_name: string;
+  short_name: string;
+  tagline: string;
+  logo_url: string;
+  hero_badge: string;
+  hero_subtitle: string;
+  hero_video_title: string;
+  hero_video_subtitle: string;
+  about_heading: string;
+  about_intro: string;
+  about_vision: string;
+  about_mission: string;
+  about_philosophy: string;
+  learning_environment_summary: string;
+  admissions_open: boolean;
+  admissions_announcement: string;
+  address: string;
+  contact_phones: string;
+  phones: string[];
+  contact_email: string;
+  school_timings: string;
+  map_embed_url: string;
+  instagram_url: string;
+  justdial_url: string;
+  rating_text: string;
+  updated_at: string;
+}
+
+export interface PublicClassroomCard {
+  id: number;
+  name: string;
+  program_level: string;
+  age_group: string;
+  capacity: number;
+}
+
+export interface ParentTestimonialItem {
+  id: number;
+  parent_name: string;
+  student_class: string;
+  quote: string;
+  rating: number;
+  is_sample: boolean;
+  is_approved: boolean;
+  created_at: string;
+}
+
+export interface PublicHomepageResponse {
+  config: HomepageConfigItem;
+  classes: PublicClassroomCard[];
+  testimonials: ParentTestimonialItem[];
+}

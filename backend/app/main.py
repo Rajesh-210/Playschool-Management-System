@@ -24,6 +24,7 @@ from app.routers import (
     feedback,
     fees,
     holidays,
+    homepage,
     leaves,
     marks,
     scorecards,
@@ -90,29 +91,34 @@ def health_check() -> dict[str, str]:
 @app.get(f"{settings.api_v1_prefix}/school-info", tags=["School Info"])
 def get_school_info() -> dict[str, object]:
     """Return official school profile, address, contacts, and links."""
-    return {
-        "name": "Edu Vedha International Play School",
-        "short_name": "Edu Vedha",
-        "logo_url": "/edu-vedha-logo.png",
-        "tagline": "Inspiring Minds, Shaping the Future",
-        "address": "Sama Nagar, Saheb Nagar, Kalan, Vanasthalipuram, Hyderabad-500070, Telangana",
-        "phones": ["9666464601", "9666464689"],
-        "instagram_url": "https://www.instagram.com/edu_vedha/",
-        "justdial_url": "https://www.justdial.com/Hyderabad/Edu-Vedha-International-Play-School-Vanasthalipuram/040PXX40-XX40-260508184104-N6P7_BZDET",
-        "rating": "4.8",
-        "programs": [
-            "Playgroup",
-            "Nursery",
-            "LKG",
-            "UKG",
-            "1st Std",
-            "2nd Std",
-            "3rd Std",
-            "4th Std",
-            "5th Std",
-        ],
-        "max_supported_standard": "12th Std",
-    }
+    with SessionLocal() as db:
+        cfg = homepage.ensure_homepage_config(db)
+        phones = [p.strip() for p in cfg.contact_phones.split(",") if p.strip()]
+        return {
+            "name": cfg.school_name,
+            "short_name": cfg.short_name,
+            "logo_url": cfg.logo_url,
+            "tagline": cfg.tagline,
+            "address": cfg.address,
+            "phones": phones,
+            "contact_email": cfg.contact_email,
+            "school_timings": cfg.school_timings,
+            "instagram_url": cfg.instagram_url,
+            "justdial_url": cfg.justdial_url,
+            "rating": cfg.rating_text,
+            "programs": [
+                "Playgroup",
+                "Nursery",
+                "LKG",
+                "UKG",
+                "1st Std",
+                "2nd Std",
+                "3rd Std",
+                "4th Std",
+                "5th Std",
+            ],
+            "max_supported_standard": "12th Std",
+        }
 
 
 api_prefix = settings.api_v1_prefix
@@ -134,3 +140,4 @@ app.include_router(academics.router, prefix=api_prefix)
 app.include_router(marks.router, prefix=api_prefix)
 app.include_router(scorecards.router, prefix=api_prefix)
 app.include_router(activities.router, prefix=api_prefix)
+app.include_router(homepage.router, prefix=api_prefix)

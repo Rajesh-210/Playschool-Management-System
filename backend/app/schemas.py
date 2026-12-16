@@ -1254,3 +1254,103 @@ class ParentActivitiesPortalOut(BaseModel):
     approved_promos: list[ActivityMediaOut]
     activity_announcements: list[ParentActivityAnnouncementOut]
     categories_catalog: list[str]
+
+
+class HomepageConfigOut(BaseModel):
+    id: int
+    school_name: str
+    short_name: str
+    tagline: str
+    logo_url: str
+    hero_badge: str
+    hero_subtitle: str
+    hero_video_title: str
+    hero_video_subtitle: str
+    about_heading: str
+    about_intro: str
+    about_vision: str
+    about_mission: str
+    about_philosophy: str
+    learning_environment_summary: str
+    admissions_open: bool
+    admissions_announcement: str
+    address: str
+    contact_phones: str
+    phones: list[str]
+    contact_email: str
+    school_timings: str
+    map_embed_url: str
+    instagram_url: str
+    justdial_url: str
+    rating_text: str
+    updated_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class HomepageConfigUpdate(BaseModel):
+    school_name: str | None = Field(default=None, min_length=2, max_length=160)
+    short_name: str | None = Field(default=None, min_length=2, max_length=80)
+    tagline: str | None = Field(default=None, min_length=2, max_length=200)
+    hero_badge: str | None = Field(default=None, max_length=120)
+    hero_subtitle: str | None = Field(default=None, max_length=800)
+    hero_video_title: str | None = Field(default=None, max_length=140)
+    hero_video_subtitle: str | None = Field(default=None, max_length=220)
+    about_heading: str | None = Field(default=None, max_length=140)
+    about_intro: str | None = Field(default=None, max_length=1500)
+    about_vision: str | None = Field(default=None, max_length=1000)
+    about_mission: str | None = Field(default=None, max_length=1000)
+    about_philosophy: str | None = Field(default=None, max_length=1000)
+    learning_environment_summary: str | None = Field(default=None, max_length=1000)
+    admissions_open: bool | None = None
+    admissions_announcement: str | None = Field(default=None, max_length=240)
+    address: str | None = Field(default=None, max_length=300)
+    contact_phones: str | None = Field(default=None, max_length=120)
+    contact_email: str | None = Field(default=None, max_length=120)
+    school_timings: str | None = Field(default=None, max_length=140)
+    map_embed_url: str | None = Field(default=None, max_length=500)
+    instagram_url: str | None = Field(default=None, max_length=300)
+    justdial_url: str | None = Field(default=None, max_length=400)
+    rating_text: str | None = Field(default=None, max_length=20)
+
+
+class PublicClassroomCardOut(BaseModel):
+    id: int
+    name: str
+    program_level: str
+    age_group: str
+    capacity: int
+
+
+class ParentTestimonialCreate(BaseModel):
+    parent_name: str = Field(min_length=2, max_length=120)
+    student_class: str = Field(default="", max_length=60)
+    quote: str = Field(min_length=8, max_length=800)
+    rating: int = Field(default=5, ge=1, le=5)
+    is_sample: bool = False
+    is_approved: bool = True
+
+
+class ParentTestimonialUpdate(BaseModel):
+    parent_name: str | None = Field(default=None, min_length=2, max_length=120)
+    student_class: str | None = Field(default=None, max_length=60)
+    quote: str | None = Field(default=None, min_length=8, max_length=800)
+    rating: int | None = Field(default=None, ge=1, le=5)
+    is_approved: bool | None = None
+
+
+class ParentTestimonialOut(BaseModel):
+    id: int
+    parent_name: str
+    student_class: str
+    quote: str
+    rating: int
+    is_sample: bool
+    is_approved: bool
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PublicHomepageResponse(BaseModel):
+    config: HomepageConfigOut
+    classes: list[PublicClassroomCardOut]
+    testimonials: list[ParentTestimonialOut]
