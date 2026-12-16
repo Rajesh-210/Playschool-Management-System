@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   ArrowRight,
   Compass,
@@ -92,6 +94,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
   const [showcase, setShowcase] = useState<ActivityMediaItem[]>([]);
   const [preselectedProgram, setPreselectedProgram] = useState("Nursery");
   const [enquiryTriggerCount, setEnquiryTriggerCount] = useState(0);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -104,6 +107,46 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
       setShowcase(items);
     });
   }, []);
+
+  // GSAP ScrollTrigger cinematic section reveals & layered orb parallax
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    gsap.registerPlugin(ScrollTrigger);
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray<HTMLElement>(".gsap-reveal-section").forEach((section) => {
+        gsap.from(section, {
+          opacity: 0,
+          y: 34,
+          scale: 0.985,
+          duration: 0.72,
+          ease: "power3.out",
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: section,
+            start: "top 86%",
+            once: true,
+          },
+        });
+      });
+
+      gsap.to(".gsap-parallax-orb-a", {
+        y: 90,
+        ease: "none",
+        scrollTrigger: { trigger: stageRef.current, start: "top top", end: "bottom bottom", scrub: 1.2 },
+      });
+      gsap.to(".gsap-parallax-orb-b", {
+        y: -80,
+        ease: "none",
+        scrollTrigger: { trigger: stageRef.current, start: "top top", end: "bottom bottom", scrub: 1.4 },
+      });
+    }, stageRef);
+    return () => ctx.revert();
+  }, [homepageData !== null]);
 
   const cfg: HomepageConfigItem | null = homepageData?.config || null;
   const dbClasses: PublicClassroomCard[] = homepageData?.classes || [];
@@ -130,13 +173,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
   const titleWords = brandName.split(" ");
 
   return (
-    <div className="spatial-home-stage relative min-h-screen overflow-x-clip">
-      {/* Bright Daytime Pastel Refraction Orbs */}
+    <div ref={stageRef} className="spatial-home-stage relative min-h-screen overflow-x-clip">
+      {/* Bright Daytime Pastel Refraction Orbs with Scroll Parallax */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="animate-float-slow absolute -top-24 -left-16 h-96 w-96 rounded-full bg-sky-300/45 blur-3xl" />
-        <div className="animate-float-slow absolute top-1/4 -right-20 h-[26rem] w-[26rem] rounded-full bg-amber-200/45 blur-3xl" />
-        <div className="animate-float-slow absolute bottom-10 left-1/3 h-80 w-80 rounded-full bg-purple-200/40 blur-3xl" />
-        <div className="animate-float-slow absolute -bottom-20 right-1/4 h-72 w-72 rounded-full bg-emerald-200/45 blur-3xl" />
+        <div className="gsap-parallax-orb-a animate-float-slow absolute -top-24 -left-16 h-96 w-96 rounded-full bg-sky-300/45 blur-3xl" />
+        <div className="gsap-parallax-orb-b animate-float-slow absolute top-1/4 -right-20 h-[26rem] w-[26rem] rounded-full bg-amber-200/45 blur-3xl" />
+        <div className="gsap-parallax-orb-a animate-float-slow absolute bottom-10 left-1/3 h-80 w-80 rounded-full bg-purple-200/40 blur-3xl" />
+        <div className="gsap-parallax-orb-b animate-float-slow absolute -bottom-20 right-1/4 h-72 w-72 rounded-full bg-emerald-200/45 blur-3xl" />
       </div>
 
       <PublicNavbar
@@ -327,7 +370,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
         {/* ============================================================
             SECTION 3: ANIMATED SCHOOL INTRODUCTION VIDEO
            ============================================================ */}
-        <section id="intro-video" className="scroll-mt-24">
+        <section id="intro-video" className="gsap-reveal-section scroll-mt-24">
           <div className="liquid-spatial-card rounded-[2.4rem] p-6 sm:p-8 lg:p-10 space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="space-y-1.5 max-w-2xl">

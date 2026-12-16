@@ -169,7 +169,7 @@ export const HomepageAdmissionsContact: React.FC<HomepageAdmissionsContactProps>
       {/* ============================================================
           SECTION 11: ADMISSIONS SECTION
          ============================================================ */}
-      <section id="admissions" className="scroll-mt-24">
+      <section id="admissions" className="gsap-reveal-section scroll-mt-24">
         <div className="liquid-spatial-card rounded-[2.4rem] p-6 sm:p-10 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-2 max-w-2xl">
@@ -333,7 +333,7 @@ export const HomepageAdmissionsContact: React.FC<HomepageAdmissionsContactProps>
       {/* ============================================================
           SECTION 12: CONTACT US (Details, Google Maps & Contact Form)
          ============================================================ */}
-      <section id="contact" className="scroll-mt-24 space-y-6">
+      <section id="contact" className="gsap-reveal-section scroll-mt-24 space-y-6">
         <div className="text-center max-w-2xl mx-auto space-y-1.5">
           <span className="liquid-hero-chip inline-flex items-center gap-1.5 rounded-full px-4 py-1 text-xs font-extrabold text-blue-950">
             <Phone className="h-3.5 w-3.5 text-sky-600" />

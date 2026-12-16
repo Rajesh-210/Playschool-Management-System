@@ -237,7 +237,7 @@ export const HomepageShowcaseSections: React.FC<HomepageShowcaseSectionsProps> =
       {/* ============================================================
           SECTION 4: ABOUT OUR SCHOOL
          ============================================================ */}
-      <section id="about" className="scroll-mt-24">
+      <section id="about" className="gsap-reveal-section scroll-mt-24">
         <div className="space-y-6">
           <div className="text-center max-w-3xl mx-auto space-y-2">
             <span className="liquid-hero-chip inline-flex items-center gap-1.5 rounded-full px-4 py-1 text-xs font-extrabold text-blue-950">
@@ -391,7 +391,7 @@ export const HomepageShowcaseSections: React.FC<HomepageShowcaseSectionsProps> =
       {/* ============================================================
           SECTION 6: OUR CLASSES (Live DB Standards Playgroup–5th Std)
          ============================================================ */}
-      <section id="classes" className="scroll-mt-24 space-y-6">
+      <section id="classes" className="gsap-reveal-section scroll-mt-24 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1.5">
             <span className="liquid-hero-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold text-blue-950">
@@ -468,7 +468,7 @@ export const HomepageShowcaseSections: React.FC<HomepageShowcaseSectionsProps> =
       {/* ============================================================
           SECTION 7 & 8: SCHOOL ACTIVITIES + OUR LEARNING ENVIRONMENT
          ============================================================ */}
-      <section id="activities" className="scroll-mt-24 space-y-8">
+      <section id="activities" className="gsap-reveal-section scroll-mt-24 space-y-8">
         <div className="liquid-spatial-card rounded-[2.2rem] p-6 sm:p-8 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1.5 max-w-2xl">
@@ -550,7 +550,7 @@ export const HomepageShowcaseSections: React.FC<HomepageShowcaseSectionsProps> =
       {/* ============================================================
           SECTION 10: INTERACTIVE PUBLIC PHOTO & VIDEO GALLERY
          ============================================================ */}
-      <section id="gallery" className="scroll-mt-24 space-y-5">
+      <section id="gallery" className="gsap-reveal-section scroll-mt-24 space-y-5">
         <div className="liquid-spatial-card rounded-[2.2rem] p-6 sm:p-8 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -661,7 +661,7 @@ export const HomepageShowcaseSections: React.FC<HomepageShowcaseSectionsProps> =
           SECTION 9: PARENT TESTIMONIALS
          ============================================================ */}
       {testimonials.length > 0 && (
-        <section className="space-y-6">
+        <section className="gsap-reveal-section space-y-6">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <span className="liquid-hero-chip inline-flex items-center gap-1.5 rounded-full px-4 py-1 text-xs font-extrabold text-blue-950">
               <Quote className="h-3.5 w-3.5 text-sky-600" />

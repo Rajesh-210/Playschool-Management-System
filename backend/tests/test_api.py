@@ -1867,10 +1867,55 @@ def test_public_homepage_config_and_admin_update(client: TestClient):
     upd = client.put(
         "/api/v1/homepage",
         headers=admin_headers,
-        json={"school_timings": "Mon – Sat · 9:00 AM – 3:30 PM"},
+        json={
+            "school_timings": "Mon – Sat · 9:00 AM – 3:30 PM",
+            "admissions_open": False,
+        },
     )
     assert upd.status_code == 200
     assert upd.json()["school_timings"] == "Mon – Sat · 9:00 AM – 3:30 PM"
+    assert upd.json()["admissions_open"] is False
+
+    # Verify /school-info reflects live DB timing changes
+    s_info = client.get("/api/v1/school-info")
+    assert s_info.status_code == 200
+    assert s_info.json()["school_timings"] == "Mon – Sat · 9:00 AM – 3:30 PM"
+
+    # Admin testimonials CRUD + visibility toggle
+    created_t = client.post(
+        "/api/v1/homepage/testimonials",
+        headers=admin_headers,
+        json={
+            "parent_name": "Approved Parent Tester",
+            "student_class": "LKG",
+            "quote": "Caring teachers and wonderful storytelling corner every morning.",
+            "rating": 5,
+            "is_sample": False,
+            "is_approved": True,
+        },
+    )
+    assert created_t.status_code == 201
+    tid = created_t.json()["id"]
+    assert tid in {t["id"] for t in client.get("/api/v1/homepage").json()["testimonials"]}
+
+    # Hiding testimonial excludes it from public feed
+    hid = client.patch(
+        f"/api/v1/homepage/testimonials/{tid}",
+        headers=admin_headers,
+        json={"is_approved": False},
+    )
+    assert hid.status_code == 200
+    assert tid not in {t["id"] for t in client.get("/api/v1/homepage").json()["testimonials"]}
+
+    assert client.delete(f"/api/v1/homepage/testimonials/{tid}", headers=admin_headers).status_code == 200
+    assert (
+        client.put(
+            "/api/v1/homepage",
+            headers=admin_headers,
+            json={"admissions_open": True, "school_timings": "Mon – Sat · 8:45 AM – 3:30 PM"},
+        ).status_code
+        == 200
+    )
 
 
 def test_public_enquiry_conversion_and_user_management(client: TestClient):

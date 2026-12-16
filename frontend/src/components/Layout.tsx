@@ -8,6 +8,7 @@ import {
   Camera,
   ClipboardCheck,
   ExternalLink,
+  Globe,
   GraduationCap,
   IndianRupee,
   Instagram,
@@ -42,7 +43,8 @@ export type NavTab =
   | "feedback"
   | "calendar"
   | "admissions"
-  | "users";
+  | "users"
+  | "homepage_cms";
 
 interface LayoutProps {
   activeTab: NavTab;
@@ -69,6 +71,7 @@ const NAV_ITEMS: {
   { id: "feedback", label: "Parent Concerns", icon: MessageSquareHeart },
   { id: "calendar", label: "Holidays & Calendar", icon: CalendarDays },
   { id: "users", label: "Staff & Parents", icon: Users, roles: ["ADMIN"] },
+  { id: "homepage_cms", label: "Homepage CMS", icon: Globe, roles: ["ADMIN"] },
 ];
 
 export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children }) => {

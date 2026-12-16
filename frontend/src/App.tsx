@@ -13,6 +13,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { FeedbackPage } from "./pages/FeedbackPage";
 import { FeesPage } from "./pages/FeesPage";
 import { HomePage } from "./pages/HomePage";
+import { HomepageCmsPage } from "./pages/HomepageCmsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { StudentsPage } from "./pages/StudentsPage";
 import { UsersPage } from "./pages/UsersPage";
@@ -72,6 +73,7 @@ const AppShell: React.FC = () => {
       {activeTab === "calendar" && <CalendarPage />}
       {activeTab === "admissions" && <AdmissionsPage />}
       {activeTab === "users" && <UsersPage />}
+      {activeTab === "homepage_cms" && <HomepageCmsPage onNavigate={setActiveTab} />}
     </Layout>
   );
 };

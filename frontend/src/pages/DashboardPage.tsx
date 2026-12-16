@@ -14,6 +14,7 @@ import {
   ClipboardCheck,
   FileBadge2,
   Film,
+  Globe,
   GraduationCap,
   IndianRupee,
   Megaphone,
@@ -383,12 +384,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           {onNavigate && (
             <div className="flex flex-wrap gap-2">
               {isAdmin && (
-                <button
-                  onClick={() => onNavigate("students")}
-                  className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
-                >
-                  <Plus className="h-3.5 w-3.5" /> New Admission
-                </button>
+                <>
+                  <button
+                    onClick={() => onNavigate("students")}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-600 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> New Admission
+                  </button>
+                  <button
+                    onClick={() => onNavigate("homepage_cms")}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-white/15 border border-white/30 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/25 transition"
+                  >
+                    <Globe className="h-3.5 w-3.5" /> Homepage CMS
+                  </button>
+                </>
               )}
               {(isAdmin || isParent) && (
                 <button
