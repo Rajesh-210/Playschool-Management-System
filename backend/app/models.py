@@ -656,3 +656,33 @@ class ParentTestimonial(Base):
     is_approved: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
+
+class CreatorProfile(Base):
+    """Singleton Meet the Creator personal branding profile manageable by Admin."""
+
+    __tablename__ = "creator_profile"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    is_visible: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    professional_title: Mapped[str] = mapped_column(String(160), nullable=False)
+    main_headline: Mapped[str] = mapped_column(String(220), nullable=False)
+    tagline: Mapped[str] = mapped_column(String(280), nullable=False)
+    sub_tagline: Mapped[str] = mapped_column(String(240), nullable=False)
+    signature_statement: Mapped[str] = mapped_column(String(280), nullable=False)
+    introduction: Mapped[str] = mapped_column(Text, nullable=False)
+    photo_url: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    photo_stored_filename: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    skills_json: Mapped[str] = mapped_column(Text, nullable=False)
+    project_title: Mapped[str] = mapped_column(String(160), nullable=False)
+    project_description: Mapped[str] = mapped_column(Text, nullable=False)
+    project_modules_json: Mapped[str] = mapped_column(Text, nullable=False)
+    contact_email: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    contact_phone: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    github_url: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    linkedin_url: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+

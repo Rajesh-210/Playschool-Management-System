@@ -21,11 +21,13 @@ import {
 } from "../components/AnimatedPreschoolVideoPlayer";
 import { HomepageAdmissionsContact } from "../components/HomepageAdmissionsContact";
 import { HomepageShowcaseSections } from "../components/HomepageShowcaseSections";
+import { MeetTheCreatorSection } from "../components/MeetTheCreatorSection";
 import { PublicNavbar } from "../components/PublicNavbar";
 import { SpatialHero3D } from "../components/SpatialHero3D";
 import { SCHOOL_INFO } from "../constants/school";
 import type {
   ActivityMediaItem,
+  CreatorProfileItem,
   HomepageConfigItem,
   ParentTestimonialItem,
   PublicClassroomCard,
@@ -92,6 +94,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
   const [homepageData, setHomepageData] = useState<PublicHomepageResponse | null>(null);
   const [schoolProfile, setSchoolProfile] = useState<SchoolProfileInfo | null>(null);
   const [showcase, setShowcase] = useState<ActivityMediaItem[]>([]);
+  const [creatorProfile, setCreatorProfile] = useState<CreatorProfileItem | null>(null);
   const [preselectedProgram, setPreselectedProgram] = useState("Nursery");
   const [enquiryTriggerCount, setEnquiryTriggerCount] = useState(0);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -101,10 +104,12 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
       apiRequest<PublicHomepageResponse>("/homepage").catch(() => null),
       apiRequest<SchoolProfileInfo>("/school-info").catch(() => null),
       apiRequest<ActivityMediaItem[]>("/activities/public-showcase").catch(() => []),
-    ]).then(([hp, profile, items]) => {
+      apiRequest<CreatorProfileItem>("/creator").catch(() => null),
+    ]).then(([hp, profile, items, creator]) => {
       if (hp) setHomepageData(hp);
       if (profile) setSchoolProfile(profile);
       setShowcase(items);
+      if (creator) setCreatorProfile(creator);
     });
   }, []);
 
@@ -461,9 +466,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
           classes={dbClasses}
           preselectedProgram={preselectedProgram}
           enquiryTriggerCount={enquiryTriggerCount}
+          creatorVisible={creatorProfile?.is_visible ?? false}
           onOpenLogin={onOpenLogin}
         />
       </main>
+
+      {/* SECTION 15: MEET THE CREATOR – RAJESH CHILUKURI (Digital Universe) */}
+      <MeetTheCreatorSection profile={creatorProfile} />
     </div>
   );
 };

@@ -68,7 +68,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0013_homepage_cms"
+        assert version_row[0] == "0014_creator_profile"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -1916,6 +1916,76 @@ def test_public_homepage_config_and_admin_update(client: TestClient):
         ).status_code
         == 200
     )
+
+
+def test_meet_the_creator_profile_and_photo_storage(client: TestClient):
+    res = client.get("/api/v1/creator")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["full_name"] == "RAJESH CHILUKURI"
+    assert data["professional_title"] == "DEVOPS ENGINEER | TECHNOLOGY INNOVATOR"
+    assert data["main_headline"] == "I Don't Just Imagine Technology. I Build It."
+    assert data["is_visible"] is True
+    assert len(data["skill_groups"]) == 3
+    assert len(data["project_modules"]) == 11
+
+    # Parent cannot modify creator profile or upload photo (403)
+    parent_headers = _login(client, "rajesh.parent@example.com")
+    assert (
+        client.put(
+            "/api/v1/creator",
+            headers=parent_headers,
+            json={"is_visible": False},
+        ).status_code
+        == 403
+    )
+    png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde"
+    assert (
+        client.post(
+            "/api/v1/creator/photo",
+            headers=parent_headers,
+            files={"file": ("hack.png", png_bytes, "image/png")},
+        ).status_code
+        == 403
+    )
+
+    # Admin uploads portrait -> saved to media storage & served publicly -> deleted cleanly
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    up = client.post(
+        "/api/v1/creator/photo",
+        headers=admin_headers,
+        files={"file": ("rajesh_portrait.png", png_bytes, "image/png")},
+    )
+    assert up.status_code == 200
+    photo_url = up.json()["photo_url"]
+    assert photo_url.startswith("/api/v1/creator/photo/creator_")
+    assert client.get(photo_url).status_code == 200
+
+    # Replace photo -> old photo unlinked, new photo served
+    up2 = client.post(
+        "/api/v1/creator/photo",
+        headers=admin_headers,
+        files={"file": ("rajesh_v2.png", png_bytes, "image/png")},
+    )
+    assert up2.status_code == 200
+    new_photo_url = up2.json()["photo_url"]
+    assert new_photo_url != photo_url
+    assert client.get(new_photo_url).status_code == 200
+    assert client.get(photo_url).status_code == 404
+
+    # Remove photo -> photo_url cleared & endpoint returns 404
+    rem = client.delete("/api/v1/creator/photo", headers=admin_headers)
+    assert rem.status_code == 200
+    assert rem.json()["photo_url"] == ""
+    assert client.get(new_photo_url).status_code == 404
+
+    # Toggle visibility + restore cleanly
+    hid = client.put("/api/v1/creator", headers=admin_headers, json={"is_visible": False})
+    assert hid.status_code == 200
+    assert hid.json()["is_visible"] is False
+    rest = client.put("/api/v1/creator", headers=admin_headers, json={"is_visible": True})
+    assert rest.status_code == 200
+    assert rest.json()["is_visible"] is True
 
 
 def test_public_enquiry_conversion_and_user_management(client: TestClient):

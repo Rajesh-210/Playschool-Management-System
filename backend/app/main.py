@@ -18,6 +18,7 @@ from app.routers import (
     auth,
     children,
     classrooms,
+    creator,
     daily_logs,
     dashboard,
     enquiries,
@@ -141,3 +142,4 @@ app.include_router(marks.router, prefix=api_prefix)
 app.include_router(scorecards.router, prefix=api_prefix)
 app.include_router(activities.router, prefix=api_prefix)
 app.include_router(homepage.router, prefix=api_prefix)
+app.include_router(creator.router, prefix=api_prefix)

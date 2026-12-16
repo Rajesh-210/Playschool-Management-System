@@ -1354,3 +1354,54 @@ class PublicHomepageResponse(BaseModel):
     config: HomepageConfigOut
     classes: list[PublicClassroomCardOut]
     testimonials: list[ParentTestimonialOut]
+
+
+class CreatorSkillItem(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=240)
+
+
+class CreatorSkillGroup(BaseModel):
+    category: str = Field(min_length=2, max_length=80)
+    skills: list[CreatorSkillItem] = Field(default_factory=list)
+
+
+class CreatorProfileOut(BaseModel):
+    id: int
+    is_visible: bool
+    full_name: str
+    professional_title: str
+    main_headline: str
+    tagline: str
+    sub_tagline: str
+    signature_statement: str
+    introduction: str
+    photo_url: str
+    skill_groups: list[CreatorSkillGroup]
+    project_title: str
+    project_description: str
+    project_modules: list[str]
+    contact_email: str
+    contact_phone: str
+    github_url: str
+    linkedin_url: str
+    updated_at: datetime
+
+
+class CreatorProfileUpdate(BaseModel):
+    is_visible: bool | None = None
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    professional_title: str | None = Field(default=None, min_length=2, max_length=160)
+    main_headline: str | None = Field(default=None, min_length=2, max_length=220)
+    tagline: str | None = Field(default=None, max_length=280)
+    sub_tagline: str | None = Field(default=None, max_length=240)
+    signature_statement: str | None = Field(default=None, max_length=280)
+    introduction: str | None = Field(default=None, min_length=10, max_length=4000)
+    skill_groups: list[CreatorSkillGroup] | None = None
+    project_title: str | None = Field(default=None, max_length=160)
+    project_description: str | None = Field(default=None, max_length=2000)
+    project_modules: list[str] | None = None
+    contact_email: str | None = Field(default=None, max_length=160)
+    contact_phone: str | None = Field(default=None, max_length=40)
+    github_url: str | None = Field(default=None, max_length=300)
+    linkedin_url: str | None = Field(default=None, max_length=300)

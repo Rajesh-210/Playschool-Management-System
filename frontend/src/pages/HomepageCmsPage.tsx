@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
+import { CreatorCmsTab } from "../components/CreatorCmsTab";
 import type { NavTab } from "../components/Layout";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import type {
@@ -25,6 +26,7 @@ interface HomepageCmsPageProps {
 }
 
 export const HomepageCmsPage: React.FC<HomepageCmsPageProps> = ({ onNavigate }) => {
+  const [cmsTab, setCmsTab] = useState<"school" | "creator">("school");
   const [config, setConfig] = useState<HomepageConfigItem | null>(null);
   const [testimonials, setTestimonials] = useState<ParentTestimonialItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -216,6 +218,33 @@ export const HomepageCmsPage: React.FC<HomepageCmsPageProps> = ({ onNavigate }) 
           <span>{notice}</span>
         </div>
       )}
+
+      {/* CMS Workspace Switcher */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setCmsTab("school")}
+          className={`rounded-2xl px-4 py-2 text-xs sm:text-sm font-extrabold transition ${
+            cmsTab === "school" ? "glass-btn-primary shadow-md" : "glass-panel text-slate-700 hover:bg-white"
+          }`}
+        >
+          School Website CMS
+        </button>
+        <button
+          type="button"
+          onClick={() => setCmsTab("creator")}
+          className={`rounded-2xl px-4 py-2 text-xs sm:text-sm font-extrabold transition ${
+            cmsTab === "creator" ? "glass-btn-primary shadow-md" : "glass-panel text-slate-700 hover:bg-white"
+          }`}
+        >
+          Meet the Creator (Rajesh Chilukuri)
+        </button>
+      </div>
+
+      {cmsTab === "creator" ? (
+        <CreatorCmsTab />
+      ) : (
+        <>
 
       {config && (
         <form onSubmit={handleSaveConfig} className="space-y-5">
@@ -589,6 +618,8 @@ export const HomepageCmsPage: React.FC<HomepageCmsPageProps> = ({ onNavigate }) 
           ))}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

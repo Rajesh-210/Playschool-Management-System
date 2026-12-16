@@ -26,6 +26,7 @@ interface HomepageAdmissionsContactProps {
   classes: PublicClassroomCard[];
   preselectedProgram: string;
   enquiryTriggerCount: number;
+  creatorVisible?: boolean;
   onOpenLogin: () => void;
 }
 
@@ -34,6 +35,7 @@ export const HomepageAdmissionsContact: React.FC<HomepageAdmissionsContactProps>
   classes,
   preselectedProgram,
   enquiryTriggerCount,
+  creatorVisible = false,
   onOpenLogin,
 }) => {
   const brandName = config?.school_name || SCHOOL_INFO.name;
@@ -563,9 +565,20 @@ export const HomepageAdmissionsContact: React.FC<HomepageAdmissionsContactProps>
           <p>
             © {new Date().getFullYear()} <strong>{brandName}</strong>. All rights reserved.
           </p>
-          <p className="font-semibold text-sky-900">
-            Safe Campus · Playgroup to 5th Standard (Scalable to 12th)
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="font-semibold text-sky-900">
+              Safe Campus · Playgroup to 5th Standard (Scalable to 12th)
+            </p>
+            {creatorVisible && (
+              <button
+                type="button"
+                onClick={() => scrollToSection("creator")}
+                className="rounded-full bg-slate-900 text-cyan-300 px-3 py-1 text-[10px] font-extrabold hover:bg-slate-800 transition"
+              >
+                Meet the Creator · Rajesh Chilukuri →
+              </button>
+            )}
+          </div>
         </div>
       </footer>
     </div>

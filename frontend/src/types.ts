@@ -802,3 +802,35 @@ export interface PublicHomepageResponse {
   classes: PublicClassroomCard[];
   testimonials: ParentTestimonialItem[];
 }
+
+export interface CreatorSkillItem {
+  name: string;
+  description: string;
+}
+
+export interface CreatorSkillGroup {
+  category: string;
+  skills: CreatorSkillItem[];
+}
+
+export interface CreatorProfileItem {
+  id: number;
+  is_visible: boolean;
+  full_name: string;
+  professional_title: string;
+  main_headline: string;
+  tagline: string;
+  sub_tagline: string;
+  signature_statement: string;
+  introduction: string;
+  photo_url: string;
+  skill_groups: CreatorSkillGroup[];
+  project_title: string;
+  project_description: string;
+  project_modules: string[];
+  contact_email: string;
+  contact_phone: string;
+  github_url: string;
+  linkedin_url: string;
+  updated_at: string;
+}
