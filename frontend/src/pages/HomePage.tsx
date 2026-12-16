@@ -2,17 +2,12 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
-  Award,
-  Camera,
   Compass,
   ExternalLink,
   Film,
   GraduationCap,
   HeartHandshake,
-  Instagram,
   LogIn,
-  MapPin,
-  Phone,
   ShieldCheck,
   Sparkles,
   Star,
@@ -22,12 +17,15 @@ import {
   AnimatedPreschoolVideoPlayer,
   type AnimatedSceneSpec,
 } from "../components/AnimatedPreschoolVideoPlayer";
+import { HomepageAdmissionsContact } from "../components/HomepageAdmissionsContact";
+import { HomepageShowcaseSections } from "../components/HomepageShowcaseSections";
 import { PublicNavbar } from "../components/PublicNavbar";
 import { SpatialHero3D } from "../components/SpatialHero3D";
 import { SCHOOL_INFO } from "../constants/school";
 import type {
   ActivityMediaItem,
   HomepageConfigItem,
+  ParentTestimonialItem,
   PublicClassroomCard,
   PublicHomepageResponse,
   SchoolProfileInfo,
@@ -92,6 +90,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
   const [homepageData, setHomepageData] = useState<PublicHomepageResponse | null>(null);
   const [schoolProfile, setSchoolProfile] = useState<SchoolProfileInfo | null>(null);
   const [showcase, setShowcase] = useState<ActivityMediaItem[]>([]);
+  const [preselectedProgram, setPreselectedProgram] = useState("Nursery");
+  const [enquiryTriggerCount, setEnquiryTriggerCount] = useState(0);
 
   useEffect(() => {
     Promise.all([
@@ -107,6 +107,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
 
   const cfg: HomepageConfigItem | null = homepageData?.config || null;
   const dbClasses: PublicClassroomCard[] = homepageData?.classes || [];
+  const testimonials: ParentTestimonialItem[] = homepageData?.testimonials || [];
 
   const brandName = cfg?.school_name || schoolProfile?.name || SCHOOL_INFO.name;
   const brandShort = cfg?.short_name || schoolProfile?.short_name || SCHOOL_INFO.shortName;
@@ -116,10 +117,14 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
   const brandPhones = cfg?.phones || schoolProfile?.phones || SCHOOL_INFO.phones;
   const brandRating = cfg?.rating_text || schoolProfile?.rating || SCHOOL_INFO.rating;
 
-  const showcasePhotos = showcase.filter((m) => m.media_type === "PHOTO").slice(0, 4);
-
   const jumpTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const handleEnquireForClass = (programLevel: string) => {
+    setPreselectedProgram(programLevel);
+    setEnquiryTriggerCount((c) => c + 1);
+    jumpTo("admissions");
   };
 
   const titleWords = brandName.split(" ");
@@ -187,7 +192,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
                   </div>
                 </motion.div>
 
-                {/* Extra-Large 3D-Inspired Staggered School Name Reveal */}
                 <h1 className="school-brand-font hero-3d-title text-4xl sm:text-6xl xl:text-[4.35rem] leading-[1.06] text-blue-950 flex flex-wrap gap-x-3 gap-y-1">
                   {titleWords.map((word, idx) => (
                     <motion.span
@@ -221,7 +225,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
                     "A bright, joyful, safe learning campus in Vanasthalipuram nurturing curious young minds through Montessori play, art studio, music, sports & strong primary academics."}
                 </motion.p>
 
-                {/* Two Required Primary Buttons */}
                 <motion.div
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -248,7 +251,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
                 </motion.div>
               </div>
 
-              {/* Right: Live Interactive Three.js 3D Preschool World + Spatial Chips */}
+              {/* Right: Interactive Three.js 3D Preschool Campus */}
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -258,7 +261,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
                 <div className="liquid-hero-chip rounded-[2.2rem] p-3 shadow-xl relative">
                   <SpatialHero3D schoolShortName={brandShort} schoolLogoUrl={brandLogo} />
 
-                  {/* Floating Spatial Glass Highlight Panels */}
                   <div className="hidden sm:flex liquid-hero-chip rounded-2xl px-3.5 py-2 items-center gap-2 absolute -top-3 right-6 shadow-lg">
                     <GraduationCap className="h-4 w-4 text-blue-700" />
                     <span className="text-xs font-extrabold text-slate-900">
@@ -275,7 +277,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
               </motion.div>
             </div>
 
-            {/* Bottom 4 Quick Highlights */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-9">
               {[
                 {
@@ -342,11 +343,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
                     "Step inside colourful classrooms, creative art corners, joyful music & dance, and sunny campus play."}
                 </p>
               </div>
-              <div className="text-right">
-                <p className="text-[11px] font-bold text-slate-500">
-                  Click speaker icon for music · Fullscreen &amp; Download enabled
-                </p>
-              </div>
+              <p className="text-[11px] font-bold text-slate-500">
+                Click speaker icon for music · Fullscreen &amp; Download enabled
+              </p>
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-center">
@@ -403,159 +402,24 @@ export const HomePage: React.FC<HomePageProps> = ({ onOpenLogin }) => {
           </div>
         </section>
 
-        {/* PHASE 3 PREVIEW SECTIONS (Fleshed out completely in Phase 3) */}
-        <section id="about" className="scroll-mt-24">
-          <div className="liquid-spatial-card rounded-[2rem] p-6 sm:p-8 flex flex-wrap items-center justify-between gap-6">
-            <div className="max-w-2xl space-y-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 text-sky-900 px-3 py-0.5 text-[11px] font-extrabold">
-                <Award className="h-3.5 w-3.5" /> About Our School
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                {cfg?.about_heading || "Where Little Minds Grow and Dreams Begin"}
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                {cfg?.about_intro ||
-                  "At Edu Vedha International Play School, every child receives warm personal care, phonics & numeracy readiness, sensory Montessori play, cultural values, and live digital parent connectivity."}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => jumpTo("classes")}
-              className="liquid-hero-chip rounded-2xl px-4 py-2.5 text-xs font-extrabold text-blue-950 hover:bg-white transition inline-flex items-center gap-1.5"
-            >
-              View Classes <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </section>
+        {/* SECTIONS 4–10: About, Why Choose Us, Classes, Environment, Gallery, Testimonials */}
+        <HomepageShowcaseSections
+          config={cfg}
+          classes={dbClasses}
+          showcase={showcase}
+          testimonials={testimonials}
+          onEnquireForClass={handleEnquireForClass}
+          onOpenLogin={onOpenLogin}
+        />
 
-        <section id="classes" className="scroll-mt-24">
-          <div className="liquid-spatial-card rounded-[2rem] p-6 sm:p-8 space-y-4">
-            <div>
-              <h2 className="text-2xl font-extrabold text-slate-900">Our Classes</h2>
-              <p className="text-xs text-slate-600">
-                Live classrooms fetched from {brandShort} database (Playgroup – 5th Std)
-              </p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-              {(dbClasses.length > 0
-                ? dbClasses
-                : SCHOOL_INFO.programs.map((p, idx) => ({
-                    id: idx + 1,
-                    name: p,
-                    program_level: p,
-                    age_group: "",
-                    capacity: 15,
-                  }))
-              ).map((cls) => (
-                <div
-                  key={cls.id}
-                  className="liquid-hero-chip rounded-2xl p-4 text-center hover:-translate-y-1 transition"
-                >
-                  <p className="font-extrabold text-sm text-blue-950">{cls.program_level}</p>
-                  {cls.age_group && (
-                    <p className="text-[11px] font-semibold text-sky-800 mt-0.5">
-                      Age: {cls.age_group}
-                    </p>
-                  )}
-                  <p className="text-[11px] text-slate-600 mt-1">{cls.name}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section id="activities" className="scroll-mt-24">
-          <div id="gallery" className="scroll-mt-24 liquid-spatial-card rounded-[2rem] p-6 sm:p-8 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
-                  <Camera className="h-5 w-5 text-sky-600" />
-                  Every Day Is a New Adventure! · Photo &amp; Video Gallery
-                </h2>
-                <p className="text-xs text-slate-600">
-                  Approved public school showcase ({showcase.length} highlights · full interactive category gallery in Phase 3)
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenLogin}
-                className="liquid-hero-chip rounded-xl px-3.5 py-1.5 text-xs font-extrabold text-blue-900"
-              >
-                Parents: View Child Gallery →
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {showcasePhotos.map((item) => (
-                <div key={item.id} className="liquid-hero-chip rounded-2xl overflow-hidden">
-                  <img
-                    src={item.file_url}
-                    alt={item.title}
-                    className="h-40 w-full object-cover"
-                  />
-                  <div className="p-3">
-                    <p className="text-[10px] font-extrabold uppercase text-sky-800">{item.category}</p>
-                    <p className="text-xs font-extrabold text-slate-900 truncate">{item.title}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section id="admissions" className="scroll-mt-24">
-          <div className="liquid-spatial-card rounded-[2rem] p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 className="text-2xl font-extrabold text-slate-900">
-                Give Your Child the Best Start!
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                {cfg?.admissions_announcement ||
-                  "Admissions Open 2026–27 · Interactive Admission Enquiry & Testimonials land in Phase 3."}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="liquid-login-btn rounded-2xl px-5 py-2.5 text-xs sm:text-sm font-extrabold"
-            >
-              Enquire / Portal Login →
-            </button>
-          </div>
-        </section>
-
-        <section id="contact" className="scroll-mt-24">
-          <footer className="liquid-nav-pill rounded-[2rem] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 text-xs">
-            <div className="flex items-center gap-3">
-              <img src={brandLogo} alt={brandName} className="h-10 w-10 rounded-full object-cover border border-white shadow-xs" />
-              <div>
-                <p className="school-brand-font text-xl text-blue-950 leading-none">{brandName}</p>
-                <p className="text-[11px] text-slate-600 flex items-center gap-1 mt-1">
-                  <MapPin className="h-3.5 w-3.5 text-sky-600 shrink-0" />
-                  {brandAddress}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              {brandPhones.map((ph) => (
-                <a
-                  key={ph}
-                  href={`tel:${ph}`}
-                  className="liquid-hero-chip inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 font-bold text-slate-800"
-                >
-                  <Phone className="h-3.5 w-3.5 text-sky-600" /> +91 {ph}
-                </a>
-              ))}
-              <a
-                href={cfg?.instagram_url || schoolProfile?.instagram_url || SCHOOL_INFO.instagramUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="liquid-hero-chip inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 font-bold text-pink-700"
-              >
-                <Instagram className="h-3.5 w-3.5" /> {SCHOOL_INFO.instagramHandle}
-              </a>
-            </div>
-          </footer>
-        </section>
+        {/* SECTIONS 11–14: Admissions Enquiry, Contact & Map, Premium Footer */}
+        <HomepageAdmissionsContact
+          config={cfg}
+          classes={dbClasses}
+          preselectedProgram={preselectedProgram}
+          enquiryTriggerCount={enquiryTriggerCount}
+          onOpenLogin={onOpenLogin}
+        />
       </main>
     </div>
   );
