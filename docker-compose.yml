@@ -32,6 +32,8 @@ services:
       SEED_ON_STARTUP: ${SEED_ON_STARTUP:-false}
     ports:
       - "8000:8000"
+    volumes:
+      - media_uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -95,6 +97,7 @@ services:
 
 volumes:
   postgres_data:
+  media_uploads:
   prometheus_data:
   grafana_data:
   caddy_data:

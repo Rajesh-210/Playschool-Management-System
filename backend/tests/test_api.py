@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import shutil
 import sys
 
 import pytest
@@ -12,7 +13,9 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 TEST_DB_PATH = BACKEND_DIR / "test_playschool.db"
+TEST_UPLOAD_DIR = BACKEND_DIR / "test_uploads"
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB_PATH.as_posix()}"
+os.environ["MEDIA_DIR"] = TEST_UPLOAD_DIR.as_posix()
 os.environ["SEED_ON_STARTUP"] = "true"
 
 from app.database import engine  # noqa: E402
@@ -29,16 +32,24 @@ def client():
     engine.dispose()
     if TEST_DB_PATH.exists():
         TEST_DB_PATH.unlink()
+    shutil.rmtree(TEST_UPLOAD_DIR, ignore_errors=True)
+
+
+_TOKEN_CACHE: dict[tuple[int, str], dict[str, str]] = {}
 
 
 def _login(client: TestClient, email: str) -> dict[str, str]:
+    key = (id(client), email)
+    if key in _TOKEN_CACHE:
+        return _TOKEN_CACHE[key]
     res = client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": DEFAULT_DEMO_PASSWORD},
     )
     assert res.status_code == 200, res.text
     token = res.json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+    _TOKEN_CACHE[key] = {"Authorization": f"Bearer {token}"}
+    return _TOKEN_CACHE[key]
 
 
 def test_health_endpoint(client: TestClient):
@@ -57,7 +68,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0010_scorecards_publication"
+        assert version_row[0] == "0011_activities_gallery"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -1352,6 +1363,136 @@ def test_phase5_portal_integration_and_student_promotion(client: TestClient):
     )
 
 
+def test_activities_phase1_gallery_uploads_and_rbac(client: TestClient):
+    info_res = client.get("/api/v1/school-info")
+    assert info_res.status_code == 200
+    assert info_res.json()["logo_url"] == "/edu-vedha-logo.png"
+    assert info_res.json()["name"] == "Edu Vedha International Play School"
+
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    teacher_headers = _login(client, "ananya.teacher@eduvedha.edu")
+    parent_headers = _login(client, "rajesh.parent@example.com")
+    other_parent_headers = _login(client, "sneha.parent@example.com")
+
+    # 1. Dashboard auto-seeds the 8 unique 3D illustrative samples separately from real activities
+    dash_res = client.get("/api/v1/activities/dashboard", headers=admin_headers)
+    assert dash_res.status_code == 200
+    dash = dash_res.json()
+    assert dash["sample_activities_count"] == 8
+    assert dash["real_activities_count"] == 0
+    assert len(dash["categories_catalog"]) == 15
+
+    # Parent real gallery does NOT mix illustrative promo samples into actual events
+    parent_real = client.get("/api/v1/activities?gallery_scope=PARENT_REAL", headers=parent_headers)
+    assert parent_real.status_code == 200
+    assert len(parent_real.json()) == 0
+
+    parent_promo = client.get("/api/v1/activities?gallery_scope=PROMO_SAMPLES", headers=parent_headers)
+    assert parent_promo.status_code == 200
+    assert len(parent_promo.json()) == 8
+    assert all(item["is_sample_illustrative"] for item in parent_promo.json())
+
+    # 2. Parent cannot create or upload activities (403)
+    assert (
+        client.post(
+            "/api/v1/activities",
+            headers=parent_headers,
+            json={
+                "title": "Blocked Parent Activity",
+                "category": "Classroom Activities",
+                "activity_date": "2026-12-16",
+            },
+        ).status_code
+        == 403
+    )
+
+    # 3. Teacher creates a Nursery event (classroom_id=2, where rajesh.parent has a child and sneha does not)
+    t_act = client.post(
+        "/api/v1/activities",
+        headers=teacher_headers,
+        json={
+            "title": "Nursery Finger Painting Day",
+            "category": "Drawing and Colouring Activities",
+            "description": "Real classroom watercolour fun.",
+            "activity_date": "2026-12-16",
+            "classroom_id": 2,
+            "visibility": "PARENTS",
+        },
+    )
+    assert t_act.status_code == 201
+    act_data = t_act.json()
+    assert act_data["approval_status"] == "PENDING"
+    assert act_data["is_published"] is False
+    act_id = act_data["id"]
+
+    # Reject unsupported file extension (.exe)
+    bad_up = client.post(
+        f"/api/v1/activities/{act_id}/upload",
+        headers=teacher_headers,
+        files=[("files", ("malware.exe", b"MZ...", "application/octet-stream"))],
+    )
+    assert bad_up.status_code == 400
+
+    # Valid multi-photo upload by Teacher -> starts as PENDING / unpublished
+    png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde"
+    up_res = client.post(
+        f"/api/v1/activities/{act_id}/upload",
+        headers=teacher_headers,
+        data={"title_prefix": "Finger Paint", "caption": "Real photo"},
+        files=[("files", ("paint1.png", png_bytes, "image/png"))],
+    )
+    assert up_res.status_code == 201
+    media_item = up_res.json()[0]
+    assert media_item["approval_status"] == "PENDING"
+    file_url = media_item["file_url"]
+
+    # Unapproved photo is hidden from Parent listing AND file download returns 403
+    assert len(client.get("/api/v1/activities?gallery_scope=PARENT_REAL", headers=parent_headers).json()) == 0
+    assert client.get(file_url, headers=parent_headers).status_code == 403
+
+    # Teacher cannot approve own upload (403)
+    assert (
+        client.post(
+            f"/api/v1/activities/{act_id}/review",
+            headers=teacher_headers,
+            json={"decision": "APPROVED"},
+        ).status_code
+        == 403
+    )
+
+    # 4. Admin approves activity & uploaded photo -> Rajesh (Nursery parent) sees it, Sneha (LKG parent) blocked
+    rev = client.post(
+        f"/api/v1/activities/{act_id}/review",
+        headers=admin_headers,
+        json={"decision": "APPROVED", "publish": True, "is_featured": True},
+    )
+    assert rev.status_code == 200
+    assert rev.json()["approval_status"] == "APPROVED"
+    assert rev.json()["is_published"] is True
+
+    rajesh_photos = client.get(
+        "/api/v1/activities/media?media_type=PHOTO&gallery_scope=PARENT_REAL",
+        headers=parent_headers,
+    )
+    assert rajesh_photos.status_code == 200
+    assert len(rajesh_photos.json()) == 1
+    assert client.get(file_url, headers=parent_headers).status_code == 200
+
+    # Different parent without child in classroom 2 cannot view or download classroom 2 media
+    assert len(client.get("/api/v1/activities?gallery_scope=PARENT_REAL", headers=other_parent_headers).json()) == 0
+    assert client.get(file_url, headers=other_parent_headers).status_code == 403
+
+    # 5. Admin edits photo & deletes it
+    upd_m = client.patch(
+        f"/api/v1/activities/media/{media_item['id']}",
+        headers=admin_headers,
+        json={"title": "Updated Finger Paint Title"},
+    )
+    assert upd_m.status_code == 200
+    assert upd_m.json()["title"] == "Updated Finger Paint Title"
+    assert client.delete(f"/api/v1/activities/media/{media_item['id']}", headers=admin_headers).status_code == 200
+
+
 def test_public_enquiry_conversion_and_user_management(client: TestClient):
     enq_res = client.post(
         "/api/v1/enquiries",
@@ -1518,6 +1659,7 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
         # Verify clean production reset keeps only ADMIN + classrooms + default AcademicYear
         from app.models import (
             AcademicYear,
+            ActivityMedia,
             Child,
             ExamPattern,
             ExamSchedule,
@@ -1525,6 +1667,7 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
             GradingRule,
             Holiday,
             ParentFeedback,
+            SchoolActivity,
             StudentMark,
             StudentResultSummary,
             Subject,
@@ -1535,6 +1678,8 @@ def test_public_enquiry_conversion_and_user_management(client: TestClient):
 
         reset_to_clean_school(db)
         assert db.scalar(select(Child.id).limit(1)) is None
+        assert db.scalar(select(ActivityMedia.id).limit(1)) is None
+        assert db.scalar(select(SchoolActivity.id).limit(1)) is None
         assert db.scalar(select(StudentResultSummary.id).limit(1)) is None
         assert db.scalar(select(StudentMark.id).limit(1)) is None
         assert db.scalar(select(ExamSchedule.id).limit(1)) is None

@@ -8,13 +8,27 @@ export function formatINR(amount: number): string {
   }).format(amount);
 }
 
+export function authMediaUrl(url: string): string {
+  if (!url) return "";
+  if (url.startsWith("/api/v1/activities/files/")) {
+    const token = localStorage.getItem("playschool_token");
+    if (token) {
+      const sep = url.includes("?") ? "&" : "?";
+      return `${url}${sep}token=${encodeURIComponent(token)}`;
+    }
+  }
+  return url;
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
   const token = localStorage.getItem("playschool_token");
   const headers = new Headers(options.headers || {});
-  headers.set("Content-Type", "application/json");
+  if (!(options.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }

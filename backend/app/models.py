@@ -537,3 +537,70 @@ class StudentResultSummary(Base):
     published_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[published_by])
     updated_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[updated_by])
 
+
+class SchoolActivity(Base):
+    """School event / activity container holding photos, videos, visibility, and approval status."""
+
+    __tablename__ = "school_activities"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(140), nullable=False)
+    category: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    activity_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    classroom_id: Mapped[int | None] = mapped_column(
+        ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    visibility: Mapped[str] = mapped_column(
+        String(25), nullable=False, default="PARENTS"
+    )  # ADMIN_ONLY, PARENTS, PUBLIC_PROMO
+    approval_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="APPROVED", index=True
+    )  # PENDING, APPROVED, REJECTED
+    is_featured: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_published: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_sample_illustrative: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    review_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+    classroom: Mapped["Classroom | None"] = relationship("Classroom")
+    created_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[created_by])
+    approved_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[approved_by])
+    media_items: Mapped[list["ActivityMedia"]] = relationship(
+        "ActivityMedia", back_populates="activity", cascade="all, delete-orphan"
+    )
+
+
+class ActivityMedia(Base):
+    """Individual photo, video, or animated sample asset belonging to a SchoolActivity."""
+
+    __tablename__ = "activity_media"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    activity_id: Mapped[int] = mapped_column(
+        ForeignKey("school_activities.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    media_type: Mapped[str] = mapped_column(String(15), nullable=False, default="PHOTO")  # PHOTO, VIDEO
+    title: Mapped[str] = mapped_column(String(140), nullable=False, default="")
+    caption: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    file_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    stored_filename: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    thumbnail_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    mime_type: Mapped[str] = mapped_column(String(80), nullable=False, default="image/png")
+    file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    visibility: Mapped[str] = mapped_column(String(25), nullable=False, default="PARENTS")
+    approval_status: Mapped[str] = mapped_column(String(20), nullable=False, default="APPROVED", index=True)
+    is_featured: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_published: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_sample_illustrative: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    activity: Mapped["SchoolActivity"] = relationship("SchoolActivity", back_populates="media_items")
+    uploaded_by_user: Mapped["User | None"] = relationship("User", foreign_keys=[uploaded_by])
+

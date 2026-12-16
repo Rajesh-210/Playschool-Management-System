@@ -5,6 +5,7 @@ import {
   Building2,
   CalendarCheck2,
   CalendarDays,
+  Camera,
   ClipboardCheck,
   ExternalLink,
   GraduationCap,
@@ -33,6 +34,7 @@ export type NavTab =
   | "students"
   | "classrooms"
   | "academics"
+  | "activities"
   | "attendance"
   | "daily_logs"
   | "fees"
@@ -59,6 +61,7 @@ const NAV_ITEMS: {
   { id: "students", label: "Students & Safety", icon: Baby },
   { id: "classrooms", label: "Classrooms", icon: Building2 },
   { id: "academics", label: "Academics & Exams", icon: GraduationCap },
+  { id: "activities", label: "School Activities & Gallery", icon: Camera },
   { id: "attendance", label: "Attendance", icon: CalendarCheck2 },
   { id: "daily_logs", label: "Parent Diary", icon: BookOpenCheck },
   { id: "fees", label: "Fee Ledger", icon: IndianRupee, roles: ["ADMIN", "PARENT"] },

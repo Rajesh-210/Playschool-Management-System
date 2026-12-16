@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Layout, type NavTab } from "./components/Layout";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { AcademicsPage } from "./pages/AcademicsPage";
+import { ActivitiesPage } from "./pages/ActivitiesPage";
 import { AdmissionsPage } from "./pages/AdmissionsPage";
 import { AnnouncementsLeavesPage } from "./pages/AnnouncementsLeavesPage";
 import { AttendancePage } from "./pages/AttendancePage";
@@ -46,6 +47,7 @@ const AppShell: React.FC = () => {
       {activeTab === "students" && <StudentsPage onNavigate={setActiveTab} />}
       {activeTab === "classrooms" && <ClassroomsPage />}
       {activeTab === "academics" && <AcademicsPage initialSubTab={academicsSubTab} />}
+      {activeTab === "activities" && <ActivitiesPage />}
       {activeTab === "attendance" && <AttendancePage />}
       {activeTab === "daily_logs" && <DailyLogsPage />}
       {activeTab === "fees" && <FeesPage />}

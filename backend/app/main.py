@@ -12,6 +12,7 @@ from app.migrate import run_migrations
 from app.reset_db import ensure_minimal_admin_and_classrooms
 from app.routers import (
     academics,
+    activities,
     announcements,
     attendance,
     auth,
@@ -91,6 +92,8 @@ def get_school_info() -> dict[str, object]:
     """Return official school profile, address, contacts, and links."""
     return {
         "name": "Edu Vedha International Play School",
+        "short_name": "Edu Vedha",
+        "logo_url": "/edu-vedha-logo.png",
         "tagline": "Inspiring Minds, Shaping the Future",
         "address": "Sama Nagar, Saheb Nagar, Kalan, Vanasthalipuram, Hyderabad-500070, Telangana",
         "phones": ["9666464601", "9666464689"],
@@ -130,3 +133,4 @@ app.include_router(holidays.router, prefix=api_prefix)
 app.include_router(academics.router, prefix=api_prefix)
 app.include_router(marks.router, prefix=api_prefix)
 app.include_router(scorecards.router, prefix=api_prefix)
+app.include_router(activities.router, prefix=api_prefix)

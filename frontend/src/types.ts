@@ -594,3 +594,85 @@ export interface StudentPromoteResult {
   to_program_level: string;
   child_ids: number[];
 }
+
+export type ActivityVisibility = "ADMIN_ONLY" | "PARENTS" | "PUBLIC_PROMO";
+export type ActivityApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type ActivityMediaType = "PHOTO" | "VIDEO";
+export type ActivitiesSubTab = "dashboard" | "photos" | "videos" | "promo" | "manage";
+
+export interface SchoolProfileInfo {
+  name: string;
+  short_name?: string;
+  logo_url?: string;
+  tagline: string;
+  address: string;
+  phones: string[];
+  instagram_url: string;
+  justdial_url: string;
+  rating: string;
+}
+
+export interface ActivityMediaItem {
+  id: number;
+  activity_id: number;
+  activity_title: string;
+  category: string;
+  activity_date: string | null;
+  classroom_id: number | null;
+  classroom_name: string;
+  program_level: string;
+  media_type: ActivityMediaType;
+  title: string;
+  caption: string;
+  file_url: string;
+  thumbnail_url: string;
+  mime_type: string;
+  file_size_bytes: number;
+  visibility: ActivityVisibility;
+  approval_status: ActivityApprovalStatus;
+  is_featured: boolean;
+  is_published: boolean;
+  is_sample_illustrative: boolean;
+  uploaded_by: number | null;
+  uploaded_by_name: string | null;
+  created_at: string;
+}
+
+export interface SchoolActivityItem {
+  id: number;
+  title: string;
+  category: string;
+  description: string;
+  activity_date: string;
+  classroom_id: number | null;
+  classroom_name: string;
+  program_level: string;
+  visibility: ActivityVisibility;
+  approval_status: ActivityApprovalStatus;
+  is_featured: boolean;
+  is_published: boolean;
+  is_sample_illustrative: boolean;
+  review_note: string;
+  created_by: number | null;
+  created_by_name: string | null;
+  approved_by: number | null;
+  photo_count: number;
+  video_count: number;
+  media_items: ActivityMediaItem[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ActivityDashboardStats {
+  total_activities: number;
+  total_photos: number;
+  total_videos: number;
+  real_activities_count: number;
+  sample_activities_count: number;
+  featured_count: number;
+  pending_approval_count: number;
+  popular_categories: { category: string; count: number }[];
+  recent_activities: SchoolActivityItem[];
+  featured_activities: SchoolActivityItem[];
+  categories_catalog: string[];
+}

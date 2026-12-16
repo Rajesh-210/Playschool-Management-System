@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 720
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
     seed_on_startup: bool = True
+    media_dir: str = "uploads"
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""

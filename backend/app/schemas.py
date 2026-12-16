@@ -1057,3 +1057,119 @@ class AcademicPortalSummaryOut(BaseModel):
     parent_children_progress: list[ParentChildProgressOut] = Field(default_factory=list)
     published_timetables: list[ExamScheduleOut] = Field(default_factory=list)
     teacher_summary: TeacherAcademicSummaryOut | None = None
+
+
+ActivityVisibility = Literal["ADMIN_ONLY", "PARENTS", "PUBLIC_PROMO"]
+ActivityApprovalStatus = Literal["PENDING", "APPROVED", "REJECTED"]
+ActivityMediaType = Literal["PHOTO", "VIDEO"]
+
+
+class ActivityMediaOut(BaseModel):
+    id: int
+    activity_id: int
+    activity_title: str = ""
+    category: str = ""
+    activity_date: date | None = None
+    classroom_id: int | None = None
+    classroom_name: str = "School-Wide"
+    program_level: str = "All Standards"
+    media_type: ActivityMediaType
+    title: str
+    caption: str
+    file_url: str
+    thumbnail_url: str = ""
+    mime_type: str
+    file_size_bytes: int
+    visibility: ActivityVisibility
+    approval_status: ActivityApprovalStatus
+    is_featured: bool
+    is_published: bool
+    is_sample_illustrative: bool
+    uploaded_by: int | None = None
+    uploaded_by_name: str | None = None
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ActivityMediaUpdate(BaseModel):
+    title: str | None = Field(default=None, max_length=140)
+    caption: str | None = Field(default=None, max_length=1000)
+    visibility: ActivityVisibility | None = None
+    is_featured: bool | None = None
+    is_published: bool | None = None
+
+
+class ActivityCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=140)
+    category: str = Field(min_length=2, max_length=60)
+    description: str = Field(default="", max_length=2000)
+    activity_date: date
+    classroom_id: int | None = None
+    visibility: ActivityVisibility = "PARENTS"
+    is_featured: bool = False
+    is_published: bool = True
+    is_sample_illustrative: bool = False
+
+
+class ActivityUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=140)
+    category: str | None = Field(default=None, min_length=2, max_length=60)
+    description: str | None = Field(default=None, max_length=2000)
+    activity_date: date | None = None
+    classroom_id: int | None = None
+    school_wide: bool = False
+    visibility: ActivityVisibility | None = None
+    is_featured: bool | None = None
+    is_published: bool | None = None
+
+
+class ActivityOut(BaseModel):
+    id: int
+    title: str
+    category: str
+    description: str
+    activity_date: date
+    classroom_id: int | None = None
+    classroom_name: str = "School-Wide"
+    program_level: str = "All Standards"
+    visibility: ActivityVisibility
+    approval_status: ActivityApprovalStatus
+    is_featured: bool
+    is_published: bool
+    is_sample_illustrative: bool
+    review_note: str = ""
+    created_by: int | None = None
+    created_by_name: str | None = None
+    approved_by: int | None = None
+    photo_count: int = 0
+    video_count: int = 0
+    media_items: list[ActivityMediaOut] = Field(default_factory=list)
+    created_at: datetime
+    updated_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ActivityApprovalRequest(BaseModel):
+    decision: Literal["APPROVED", "REJECTED"]
+    review_note: str = Field(default="", max_length=400)
+    publish: bool | None = None
+    is_featured: bool | None = None
+
+
+class CategoryCountOut(BaseModel):
+    category: str
+    count: int
+
+
+class ActivityDashboardOut(BaseModel):
+    total_activities: int
+    total_photos: int
+    total_videos: int
+    real_activities_count: int
+    sample_activities_count: int
+    featured_count: int
+    pending_approval_count: int
+    popular_categories: list[CategoryCountOut]
+    recent_activities: list[ActivityOut]
+    featured_activities: list[ActivityOut]
+    categories_catalog: list[str]
