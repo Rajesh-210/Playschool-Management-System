@@ -12,6 +12,7 @@ import { DailyLogsPage } from "./pages/DailyLogsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { FeedbackPage } from "./pages/FeedbackPage";
 import { FeesPage } from "./pages/FeesPage";
+import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { StudentsPage } from "./pages/StudentsPage";
 import { UsersPage } from "./pages/UsersPage";
@@ -19,6 +20,7 @@ import type { AcademicSubTab, ActivitiesSubTab } from "./types";
 
 const AppShell: React.FC = () => {
   const { user, loading } = useAuth();
+  const [authView, setAuthView] = useState<"home" | "login">("home");
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [academicsSubTab, setAcademicsSubTab] = useState<AcademicSubTab>("subjects");
   const [activitiesSubTab, setActivitiesSubTab] = useState<ActivitiesSubTab>("dashboard");
@@ -42,7 +44,11 @@ const AppShell: React.FC = () => {
   }
 
   if (!user) {
-    return <LoginPage />;
+    return authView === "login" ? (
+      <LoginPage onBackToHome={() => setAuthView("home")} />
+    ) : (
+      <HomePage onOpenLogin={() => setAuthView("login")} />
+    );
   }
 
   return (

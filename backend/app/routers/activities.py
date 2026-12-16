@@ -719,6 +719,36 @@ def _filter_media_for_user(
     return items
 
 
+@router.get("/public-showcase", response_model=list[ActivityMediaOut])
+def list_public_showcase(
+    media_type: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+) -> list[ActivityMediaOut]:
+    """Unauthenticated showcase endpoint returning only approved, published PUBLIC_PROMO media for homepage."""
+    _ensure_default_illustrative_samples(db)
+    stmt = (
+        select(ActivityMedia)
+        .join(SchoolActivity, ActivityMedia.activity_id == SchoolActivity.id)
+        .options(
+            joinedload(ActivityMedia.activity).joinedload(SchoolActivity.classroom),
+            joinedload(ActivityMedia.uploaded_by_user),
+        )
+        .where(
+            SchoolActivity.visibility == "PUBLIC_PROMO",
+            SchoolActivity.approval_status == "APPROVED",
+            SchoolActivity.is_published.is_(True),
+            ActivityMedia.visibility == "PUBLIC_PROMO",
+            ActivityMedia.approval_status == "APPROVED",
+            ActivityMedia.is_published.is_(True),
+        )
+        .order_by(ActivityMedia.is_featured.desc(), ActivityMedia.id.desc())
+    )
+    if media_type in ("PHOTO", "VIDEO"):
+        stmt = stmt.where(ActivityMedia.media_type == media_type)
+    rows = db.scalars(stmt).unique().all()
+    return [_to_media_out(m) for m in rows]
+
+
 @router.get("/dashboard", response_model=ActivityDashboardOut)
 def get_activities_dashboard(
     db: Session = Depends(get_db),

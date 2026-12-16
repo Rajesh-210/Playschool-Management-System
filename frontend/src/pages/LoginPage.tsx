@@ -58,7 +58,7 @@ const PROGRAM_BADGE_STYLES: Record<string, string> = {
   "1st – 5th Std": "bg-cyan-400/20 border-cyan-200/50 text-cyan-50",
 };
 
-export const LoginPage: React.FC = () => {
+export const LoginPage: React.FC<{ onBackToHome?: () => void }> = ({ onBackToHome }) => {
   const { login } = useAuth();
   const [selectedRole, setSelectedRole] = useState<UserRole>("PARENT");
   const [email, setEmail] = useState("");
@@ -153,15 +153,26 @@ export const LoginPage: React.FC = () => {
 
       {/* Top Minimal Liquid Glass Brand Bar */}
       <header className="relative z-10 max-w-[1440px] w-full mx-auto flex flex-wrap items-center justify-between gap-3 py-1">
-        <div className="flex items-center gap-2.5 liquid-glass-pill rounded-full px-3.5 py-1.5">
-          <img
-            src={SCHOOL_INFO.logoUrl}
-            alt={SCHOOL_INFO.shortName}
-            className="h-7 w-7 rounded-full object-cover"
-          />
-          <span className="school-brand-font text-lg text-blue-950 leading-none">
-            {SCHOOL_INFO.shortName}
-          </span>
+        <div className="flex items-center gap-2.5">
+          {onBackToHome && (
+            <button
+              type="button"
+              onClick={onBackToHome}
+              className="liquid-glass-pill rounded-full px-3.5 py-1.5 text-xs font-extrabold text-blue-950 hover:bg-white/80 transition"
+            >
+              ← School Homepage
+            </button>
+          )}
+          <div className="flex items-center gap-2.5 liquid-glass-pill rounded-full px-3.5 py-1.5">
+            <img
+              src={SCHOOL_INFO.logoUrl}
+              alt={SCHOOL_INFO.shortName}
+              className="h-7 w-7 rounded-full object-cover"
+            />
+            <span className="school-brand-font text-lg text-blue-950 leading-none">
+              {SCHOOL_INFO.shortName}
+            </span>
+          </div>
         </div>
         <div className="flex items-center gap-2 text-xs">
           <button

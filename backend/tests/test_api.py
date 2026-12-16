@@ -1807,6 +1807,40 @@ def test_activities_phase4_parent_portal_and_announcements(client: TestClient):
     assert client.delete(f"/api/v1/activities/{act3['id']}", headers=admin_headers).status_code == 200
 
 
+def test_public_homepage_showcase_privacy(client: TestClient):
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    teacher_headers = _login(client, "ananya.teacher@eduvedha.edu")
+
+    # Unauthenticated homepage showcase returns the 12 approved PUBLIC_PROMO illustrative items
+    pub = client.get("/api/v1/activities/public-showcase")
+    assert pub.status_code == 200
+    assert len(pub.json()) == 12
+    assert all(m["visibility"] == "PUBLIC_PROMO" and m["approval_status"] == "APPROVED" for m in pub.json())
+
+    # Pending teacher upload or PARENTS-only activity must NEVER appear on public-showcase
+    priv = client.post(
+        "/api/v1/activities",
+        headers=teacher_headers,
+        json={
+            "title": "Private Parent Classroom Event",
+            "category": "Classroom Activities",
+            "activity_date": "2026-12-16",
+            "classroom_id": 1,
+            "visibility": "PARENTS",
+        },
+    ).json()
+    png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde"
+    up = client.post(
+        f"/api/v1/activities/{priv['id']}/upload",
+        headers=teacher_headers,
+        files=[("files", ("private.png", png_bytes, "image/png"))],
+    ).json()[0]
+
+    pub_after = client.get("/api/v1/activities/public-showcase").json()
+    assert all(m["id"] != up["id"] for m in pub_after)
+    assert client.delete(f"/api/v1/activities/{priv['id']}", headers=admin_headers).status_code == 200
+
+
 def test_public_enquiry_conversion_and_user_management(client: TestClient):
     enq_res = client.post(
         "/api/v1/enquiries",
