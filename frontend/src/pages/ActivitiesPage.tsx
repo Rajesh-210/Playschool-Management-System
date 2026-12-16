@@ -23,6 +23,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { apiRequest, authMediaUrl } from "../api/client";
+import { MyChildActivitiesPanel } from "../components/MyChildActivitiesPanel";
 import { PageHeroBanner } from "../components/PageHeroBanner";
 import { PromotionStudioPanel } from "../components/PromotionStudioPanel";
 import { StatusBadge } from "../components/StatusBadge";
@@ -366,7 +367,11 @@ export const ActivitiesPage: React.FC<{ initialSubTab?: ActivitiesSubTab }> = ({
     icon: React.ComponentType<{ className?: string }>;
     roles?: Array<"ADMIN" | "TEACHER" | "PARENT">;
   }[] = [
-    { id: "dashboard", label: "Activities Dashboard", icon: LayoutDashboard },
+    {
+      id: "dashboard",
+      label: isParent ? "My Child's Activities" : "Activities Dashboard",
+      icon: LayoutDashboard,
+    },
     {
       id: "photos",
       label: isParent ? "My Child's Activities & Photos" : "Photo Gallery",
@@ -470,7 +475,7 @@ export const ActivitiesPage: React.FC<{ initialSubTab?: ActivitiesSubTab }> = ({
             <span>{item.activity_date || item.created_at.slice(0, 10)}</span>
             <div className="flex items-center gap-1.5">
               <a
-                href={src}
+                href={authMediaUrl(item.file_url, true)}
                 download={`${item.title.replace(/[^a-z0-9]+/gi, "_")}.jpg`}
                 className="inline-flex items-center gap-1 rounded-lg bg-blue-50 border border-blue-200 px-2 py-1 text-[11px] font-bold text-blue-800 hover:bg-blue-100"
               >
@@ -506,7 +511,7 @@ export const ActivitiesPage: React.FC<{ initialSubTab?: ActivitiesSubTab }> = ({
   return (
     <div className="space-y-6">
       <PageHeroBanner
-        eyebrow="School Activities & Moments · Phase 1–3"
+        eyebrow={isParent ? "Parent Portal · My Child's Activities" : "School Activities & Moments · Complete"}
         title={isParent ? "My Child's Activities & School Gallery" : "School Activities & Media Gallery"}
         subtitle={
           isParent
@@ -587,8 +592,20 @@ export const ActivitiesPage: React.FC<{ initialSubTab?: ActivitiesSubTab }> = ({
         })}
       </div>
 
-      {/* 1. ACTIVITIES DASHBOARD */}
-      {subTab === "dashboard" && (
+      {/* 1. ACTIVITIES DASHBOARD (Dedicated Parent Experience vs Staff Executive Dashboard) */}
+      {subTab === "dashboard" && isParent && (
+        <MyChildActivitiesPanel
+          schoolProfile={schoolProfile}
+          onOpenPhotos={() => {
+            setGalleryTab("PARENT_REAL");
+            setSubTab("photos");
+          }}
+          onOpenVideos={() => setSubTab("videos")}
+          onOpenPromos={() => setSubTab("promo")}
+          onError={setError}
+        />
+      )}
+      {subTab === "dashboard" && !isParent && (
         <div className="space-y-5">
           {/* Dynamic School Branding Banner + Clear Separation Notice */}
           <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4">
@@ -1286,7 +1303,7 @@ export const ActivitiesPage: React.FC<{ initialSubTab?: ActivitiesSubTab }> = ({
                 </p>
               </div>
               <a
-                href={authMediaUrl(lightboxPhoto.file_url)}
+                href={authMediaUrl(lightboxPhoto.file_url, true)}
                 download={`${lightboxPhoto.title.replace(/[^a-z0-9]+/gi, "_")}.jpg`}
                 className="glass-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
               >

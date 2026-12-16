@@ -1222,3 +1222,35 @@ class PromoStudioSaveRequest(BaseModel):
     is_featured: bool = False
     publish_immediately: bool = False
     scenes: list[PromoSceneSpec] = Field(min_length=1, max_length=6)
+
+
+class ParentActivityChildSummary(BaseModel):
+    id: int
+    first_name: str
+    last_name: str
+    full_name: str
+    classroom_id: int
+    classroom_name: str
+    program_level: str
+
+
+class ParentActivityAnnouncementOut(BaseModel):
+    id: int
+    title: str
+    message: str
+    target_audience: str
+    classroom_id: int | None = None
+    author_name: str
+    created_at: datetime
+    is_activity_related: bool = True
+
+
+class ParentActivitiesPortalOut(BaseModel):
+    children: list[ParentActivityChildSummary]
+    selected_child_id: int | None = None
+    activities: list[ActivityOut]
+    photos: list[ActivityMediaOut]
+    videos: list[ActivityMediaOut]
+    approved_promos: list[ActivityMediaOut]
+    activity_announcements: list[ParentActivityAnnouncementOut]
+    categories_catalog: list[str]

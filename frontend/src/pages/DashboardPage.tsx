@@ -9,9 +9,11 @@ import {
   CalendarClock,
   CalendarDays,
   CalendarOff,
+  Camera,
   Check,
   ClipboardCheck,
   FileBadge2,
+  Film,
   GraduationCap,
   IndianRupee,
   Megaphone,
@@ -26,7 +28,7 @@ import {
   Utensils,
   X,
 } from "lucide-react";
-import { apiRequest, formatINR } from "../api/client";
+import { apiRequest, authMediaUrl, formatINR } from "../api/client";
 import type { NavTab } from "../components/Layout";
 import { StatusBadge } from "../components/StatusBadge";
 import { SCHOOL_INFO } from "../constants/school";
@@ -34,6 +36,7 @@ import { useAuth } from "../context/AuthContext";
 import type {
   AcademicPortalSummary,
   AcademicSubTab,
+  ActivitiesSubTab,
   AdmissionEnquiry,
   Announcement,
   AttendanceRecord,
@@ -45,12 +48,14 @@ import type {
   FeeReminder,
   Holiday,
   LeaveRequest,
+  ParentActivitiesPortalResponse,
   ParentFeedback,
 } from "../types";
 
 interface DashboardPageProps {
   onNavigate?: (tab: NavTab) => void;
   onNavigateToAcademics?: (subTab: AcademicSubTab) => void;
+  onNavigateToActivities?: (subTab: ActivitiesSubTab) => void;
 }
 
 const POD_VARIANTS = [
@@ -181,6 +186,7 @@ function SemiCircularGauge({ percent }: { percent: number }) {
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   onNavigate,
   onNavigateToAcademics,
+  onNavigateToActivities,
 }) => {
   const { user } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -196,6 +202,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [feedbackItems, setFeedbackItems] = useState<ParentFeedback[]>([]);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [portal, setPortal] = useState<AcademicPortalSummary | null>(null);
+  const [parentActPortal, setParentActPortal] = useState<ParentActivitiesPortalResponse | null>(null);
   const [feeChartMode, setFeeChartMode] = useState<"standard" | "component">("standard");
   const [loading, setLoading] = useState(true);
   const [leaveUpdatingId, setLeaveUpdatingId] = useState<number | null>(null);
@@ -204,7 +211,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     try {
       const isAdmin = user?.role === "ADMIN";
       const isTeacher = user?.role === "TEACHER";
-      const [s, c, r, f, l, a, lv, att, rem, fb, hol, enq, acPortal] = await Promise.all([
+      const isParentRole = user?.role === "PARENT";
+      const [s, c, r, f, l, a, lv, att, rem, fb, hol, enq, acPortal, paPortal] = await Promise.all([
         apiRequest<DashboardStats>("/dashboard/stats"),
         apiRequest<Child[]>("/children"),
         apiRequest<Classroom[]>("/classrooms"),
@@ -218,6 +226,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         apiRequest<Holiday[]>("/holidays"),
         isAdmin ? apiRequest<AdmissionEnquiry[]>("/enquiries") : Promise.resolve([]),
         apiRequest<AcademicPortalSummary>("/academics/scorecards/portal"),
+        isParentRole
+          ? apiRequest<ParentActivitiesPortalResponse>("/activities/parent-portal")
+          : Promise.resolve(null),
       ]);
       setStats(s);
       setStudents(c);
@@ -232,6 +243,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       setHolidays(hol);
       setEnquiries(enq);
       setPortal(acPortal);
+      setParentActPortal(paPortal);
     } finally {
       setLoading(false);
     }
@@ -410,12 +422,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 </>
               )}
               {isParent && (
-                <button
-                  onClick={() => onNavigateToAcademics?.("scorecards")}
-                  className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-indigo-600 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
-                >
-                  <FileBadge2 className="h-3.5 w-3.5" /> Academic Scorecards
-                </button>
+                <>
+                  <button
+                    onClick={() => onNavigateToAcademics?.("scorecards")}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-indigo-600 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
+                  >
+                    <FileBadge2 className="h-3.5 w-3.5" /> Academic Scorecards
+                  </button>
+                  <button
+                    onClick={() => onNavigateToActivities?.("dashboard")}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-amber-400 to-rose-500 border border-white/30 px-3.5 py-2 text-xs font-bold text-white shadow-lg hover:brightness-110 transition"
+                  >
+                    <Camera className="h-3.5 w-3.5" /> My Child&apos;s Activities
+                  </button>
+                </>
               )}
               {!isAdmin && (
                 <button
@@ -1149,6 +1169,96 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* PARENT EXCLUSIVE: My Child's Activities & Event Announcements */}
+              <div className="glass-panel rounded-[1.8rem] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                      <Camera className="h-4 w-4 text-rose-500" />
+                      My Child&apos;s Activities &amp; Moments
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Approved classroom photos, videos &amp; activity announcements for your child
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToActivities?.("photos")}
+                      className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      Photos ({parentActPortal?.photos.length ?? 0})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToActivities?.("promo")}
+                      className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                    >
+                      <Film className="h-3.5 w-3.5" /> School Promos ({parentActPortal?.approved_promos.length ?? 0})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToActivities?.("dashboard")}
+                      className="glass-btn-primary rounded-xl px-3.5 py-1.5 text-xs font-bold"
+                    >
+                      Open My Child&apos;s Activities →
+                    </button>
+                  </div>
+                </div>
+
+                {parentActPortal && parentActPortal.photos.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {parentActPortal.photos.slice(0, 4).map((photo) => (
+                      <div
+                        key={photo.id}
+                        onClick={() => onNavigateToActivities?.("photos")}
+                        className="glass-subcard rounded-2xl overflow-hidden cursor-pointer hover:bg-white transition"
+                      >
+                        <img
+                          src={authMediaUrl(photo.file_url)}
+                          alt={photo.title}
+                          className="h-24 w-full object-cover"
+                        />
+                        <div className="p-2">
+                          <p className="text-xs font-bold text-slate-900 truncate">{photo.title}</p>
+                          <p className="text-[10px] text-slate-500 truncate">{photo.category}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 glass-subcard rounded-2xl p-3.5">
+                    No classroom activity photos published yet — open{" "}
+                    <strong>My Child&apos;s Activities</strong> to filter events or preview our
+                    approved 3D school showcase videos.
+                  </p>
+                )}
+
+                {parentActPortal &&
+                  parentActPortal.activity_announcements.some((n) => n.is_activity_related) && (
+                    <div className="rounded-2xl bg-amber-50/75 border border-amber-200/70 p-3.5 space-y-2">
+                      <p className="text-xs font-extrabold text-amber-950 flex items-center gap-1.5">
+                        <Megaphone className="h-3.5 w-3.5 text-amber-600" />
+                        Upcoming Activity Announcements
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        {parentActPortal.activity_announcements
+                          .filter((n) => n.is_activity_related)
+                          .slice(0, 2)
+                          .map((ann) => (
+                            <div
+                              key={ann.id}
+                              className="rounded-xl bg-white/90 border border-white px-3 py-2"
+                            >
+                              <p className="font-bold text-slate-900 truncate">{ann.title}</p>
+                              <p className="text-[11px] text-slate-600 line-clamp-2">{ann.message}</p>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
               </div>
 
               <div className="glass-panel rounded-[1.8rem] p-5 space-y-4">

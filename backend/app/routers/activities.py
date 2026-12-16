@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.auth import get_current_user, require_roles
 from app.config import get_settings
 from app.database import get_db
-from app.models import ActivityMedia, Child, Classroom, SchoolActivity, User
+from app.models import ActivityMedia, Announcement, Child, Classroom, SchoolActivity, User
 from app.schemas import (
     ActivityApprovalRequest,
     ActivityCreate,
@@ -25,6 +25,9 @@ from app.schemas import (
     ActivityOut,
     ActivityUpdate,
     CategoryCountOut,
+    ParentActivitiesPortalOut,
+    ParentActivityAnnouncementOut,
+    ParentActivityChildSummary,
     PromoStudioSaveRequest,
     PromoTemplateOut,
 )
@@ -456,16 +459,33 @@ def _media_root() -> Path:
     return root
 
 
-def _parent_child_room_ids(db: Session, parent_id: int) -> list[int]:
-    return sorted(
-        set(
-            db.scalars(
-                select(Child.classroom_id).where(
-                    Child.parent_id == parent_id, Child.status == "ACTIVE"
-                )
-            ).all()
-        )
+def _resolve_parent_room_scope(
+    db: Session,
+    parent_id: int,
+    child_id: int | None = None,
+) -> tuple[list[Child], list[int]]:
+    children = list(
+        db.scalars(
+            select(Child)
+            .options(joinedload(Child.classroom))
+            .where(Child.parent_id == parent_id, Child.status == "ACTIVE")
+            .order_by(Child.id.asc())
+        ).all()
     )
+    if child_id is not None:
+        selected = next((c for c in children if c.id == child_id), None)
+        if not selected:
+            raise HTTPException(
+                status_code=403,
+                detail="Access restricted to your own registered children",
+            )
+        return children, [selected.classroom_id]
+    return children, sorted({c.classroom_id for c in children})
+
+
+def _parent_child_room_ids(db: Session, parent_id: int) -> list[int]:
+    _, room_ids = _resolve_parent_room_scope(db, parent_id, None)
+    return room_ids
 
 
 def _teacher_room_ids(db: Session, teacher_id: int) -> list[int]:
@@ -612,6 +632,7 @@ def _scope_activities_for_user(
     db: Session,
     current_user: User,
     gallery_scope: str,
+    parent_room_ids: list[int] | None = None,
 ) -> list[SchoolActivity]:
     stmt = (
         select(SchoolActivity)
@@ -633,7 +654,11 @@ def _scope_activities_for_user(
         )
 
     if current_user.role == "PARENT":
-        room_ids = _parent_child_room_ids(db, current_user.id)
+        room_ids = (
+            parent_room_ids
+            if parent_room_ids is not None
+            else _parent_child_room_ids(db, current_user.id)
+        )
         stmt = stmt.where(
             SchoolActivity.approval_status == "APPROVED",
             SchoolActivity.is_published.is_(True),
@@ -667,23 +692,31 @@ def _scope_activities_for_user(
     return list(db.scalars(stmt).unique().all())
 
 
-def _filter_media_for_user(act: SchoolActivity, current_user: User) -> list[ActivityMedia]:
+def _filter_media_for_user(
+    act: SchoolActivity,
+    current_user: User,
+    gallery_scope: str = "ALL",
+) -> list[ActivityMedia]:
     if current_user.role == "ADMIN":
-        return list(act.media_items or [])
-    if current_user.role == "TEACHER":
-        return [
+        items = list(act.media_items or [])
+    elif current_user.role == "TEACHER":
+        items = [
             m
             for m in (act.media_items or [])
             if m.uploaded_by == current_user.id
             or (m.visibility != "ADMIN_ONLY" and m.approval_status == "APPROVED")
         ]
-    return [
-        m
-        for m in (act.media_items or [])
-        if m.approval_status == "APPROVED"
-        and m.is_published
-        and m.visibility in ("PARENTS", "PUBLIC_PROMO")
-    ]
+    else:
+        items = [
+            m
+            for m in (act.media_items or [])
+            if m.approval_status == "APPROVED"
+            and m.is_published
+            and m.visibility in ("PARENTS", "PUBLIC_PROMO")
+        ]
+    if gallery_scope == "PARENT_REAL":
+        items = [m for m in items if m.mime_type != "video/promo-studio"]
+    return items
 
 
 @router.get("/dashboard", response_model=ActivityDashboardOut)
@@ -820,11 +853,156 @@ def save_promo_studio_reel(
     return _to_media_out(loaded)
 
 
+ACTIVITY_ANNOUNCEMENT_KEYWORDS = (
+    "activity",
+    "activities",
+    "event",
+    "annual",
+    "sports",
+    "dance",
+    "music",
+    "drawing",
+    "colouring",
+    "art",
+    "craft",
+    "story",
+    "rhyme",
+    "festival",
+    "celebrat",
+    "fancy dress",
+    "graduation",
+    "picnic",
+    "tour",
+    "gallery",
+    "photo",
+    "video",
+    "competition",
+)
+
+
+@router.get("/parent-portal", response_model=ParentActivitiesPortalOut)
+def get_parent_activities_portal(
+    child_id: int | None = Query(default=None),
+    category: str | None = Query(default=None),
+    date_from: date | None = Query(default=None),
+    date_to: date | None = Query(default=None),
+    search: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("PARENT", "ADMIN")),
+) -> ParentActivitiesPortalOut:
+    """Dedicated 'My Child's Activities' payload: approved class/school events, photos, videos & announcements."""
+    _ensure_default_illustrative_samples(db)
+
+    children: list[Child] = []
+    room_ids: list[int] | None = None
+    if current_user.role == "PARENT":
+        children, room_ids = _resolve_parent_room_scope(db, current_user.id, child_id)
+    elif child_id is not None:
+        child = db.scalar(
+            select(Child).options(joinedload(Child.classroom)).where(Child.id == child_id)
+        )
+        if child:
+            children = [child]
+            room_ids = [child.classroom_id]
+
+    raw_real = _scope_activities_for_user(db, current_user, "PARENT_REAL", room_ids)
+    q = (search or "").strip().lower()
+    real_out: list[ActivityOut] = []
+    photos_out: list[ActivityMediaOut] = []
+    videos_out: list[ActivityMediaOut] = []
+
+    for act in raw_real:
+        if category and act.category != category:
+            continue
+        if date_from and act.activity_date < date_from:
+            continue
+        if date_to and act.activity_date > date_to:
+            continue
+        if q and q not in act.title.lower() and q not in act.description.lower() and q not in act.category.lower():
+            continue
+
+        vis_media = _filter_media_for_user(act, current_user, "PARENT_REAL")
+        # Exclude empty marketing promo containers if all their media were filtered out
+        if not vis_media and act.visibility == "PUBLIC_PROMO":
+            continue
+        act_out = _to_activity_out(act, vis_media)
+        real_out.append(act_out)
+        for m in vis_media:
+            m_out = _to_media_out(m)
+            if m.media_type == "PHOTO":
+                photos_out.append(m_out)
+            else:
+                videos_out.append(m_out)
+
+    # Separated approved Promo Showcase videos (never mixed into real child events)
+    promo_acts = _scope_activities_for_user(db, current_user, "PROMO_SAMPLES", room_ids)
+    approved_promos: list[ActivityMediaOut] = []
+    for act in promo_acts:
+        for m in _filter_media_for_user(act, current_user, "PROMO_SAMPLES"):
+            if m.media_type == "VIDEO":
+                approved_promos.append(_to_media_out(m))
+
+    # Activity-related & classroom-scoped announcements
+    ann_stmt = select(Announcement).order_by(Announcement.created_at.desc(), Announcement.id.desc())
+    if current_user.role == "PARENT":
+        if room_ids:
+            ann_stmt = ann_stmt.where(
+                or_(Announcement.classroom_id.is_(None), Announcement.classroom_id.in_(room_ids))
+            )
+        else:
+            ann_stmt = ann_stmt.where(Announcement.classroom_id.is_(None))
+
+    users_by_id = {u.id: u.full_name for u in db.scalars(select(User)).all()}
+    ann_out: list[ParentActivityAnnouncementOut] = []
+    for n in db.scalars(ann_stmt).all():
+        haystack = f"{n.title} {n.message}".lower()
+        is_act_rel = any(kw in haystack for kw in ACTIVITY_ANNOUNCEMENT_KEYWORDS)
+        ann_out.append(
+            ParentActivityAnnouncementOut(
+                id=n.id,
+                title=n.title,
+                message=n.message,
+                target_audience=n.target_audience,
+                classroom_id=n.classroom_id,
+                author_name=users_by_id.get(n.created_by, "Edu Vedha Staff"),
+                created_at=n.created_at,
+                is_activity_related=is_act_rel,
+            )
+        )
+    # Show activity-related notices first, preserving chronological recency within group
+    ann_out.sort(key=lambda a: (not a.is_activity_related, -a.id))
+
+    child_summaries = [
+        ParentActivityChildSummary(
+            id=c.id,
+            first_name=c.first_name,
+            last_name=c.last_name,
+            full_name=f"{c.first_name} {c.last_name}".strip(),
+            classroom_id=c.classroom_id,
+            classroom_name=c.classroom.name if c.classroom else "Classroom",
+            program_level=c.classroom.program_level if c.classroom else c.program_level,
+        )
+        for c in children
+    ]
+
+    return ParentActivitiesPortalOut(
+        children=child_summaries,
+        selected_child_id=child_id,
+        activities=real_out,
+        photos=photos_out,
+        videos=videos_out,
+        approved_promos=approved_promos,
+        activity_announcements=ann_out,
+        categories_catalog=ACTIVITY_CATEGORIES,
+    )
+
+
 @router.get("", response_model=list[ActivityOut])
 def list_activities(
     gallery_scope: str = Query(default="ALL"),
     category: str | None = Query(default=None),
     classroom_id: int | None = Query(default=None),
+    child_id: int | None = Query(default=None),
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),
     featured_only: bool = Query(default=False),
@@ -835,7 +1013,10 @@ def list_activities(
 ) -> list[ActivityOut]:
     """List school activities with separated Parent Real Gallery vs Promo/Sample Showcase scoping."""
     _ensure_default_illustrative_samples(db)
-    activities = _scope_activities_for_user(db, current_user, gallery_scope)
+    parent_room_ids: list[int] | None = None
+    if current_user.role == "PARENT":
+        _, parent_room_ids = _resolve_parent_room_scope(db, current_user.id, child_id)
+    activities = _scope_activities_for_user(db, current_user, gallery_scope, parent_room_ids)
 
     filtered: list[ActivityOut] = []
     q = (search or "").strip().lower()
@@ -854,7 +1035,7 @@ def list_activities(
             continue
         if q and q not in act.title.lower() and q not in act.description.lower() and q not in act.category.lower():
             continue
-        vis_media = _filter_media_for_user(act, current_user)
+        vis_media = _filter_media_for_user(act, current_user, gallery_scope)
         filtered.append(_to_activity_out(act, vis_media))
     return filtered
 
@@ -1156,6 +1337,7 @@ def list_gallery_media(
     gallery_scope: str = Query(default="ALL"),
     category: str | None = Query(default=None),
     classroom_id: int | None = Query(default=None),
+    child_id: int | None = Query(default=None),
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),
     featured_only: bool = Query(default=False),
@@ -1164,7 +1346,10 @@ def list_gallery_media(
 ) -> list[ActivityMediaOut]:
     """Flat gallery feed for Photo Gallery, Video Gallery, Parent Gallery, and Promotion Showcase."""
     _ensure_default_illustrative_samples(db)
-    activities = _scope_activities_for_user(db, current_user, gallery_scope)
+    parent_room_ids: list[int] | None = None
+    if current_user.role == "PARENT":
+        _, parent_room_ids = _resolve_parent_room_scope(db, current_user.id, child_id)
+    activities = _scope_activities_for_user(db, current_user, gallery_scope, parent_room_ids)
     out: list[ActivityMediaOut] = []
     for act in activities:
         if category and act.category != category:
@@ -1175,7 +1360,7 @@ def list_gallery_media(
             continue
         if date_to and act.activity_date > date_to:
             continue
-        for media in _filter_media_for_user(act, current_user):
+        for media in _filter_media_for_user(act, current_user, gallery_scope):
             if media_type and media.media_type != media_type:
                 continue
             if featured_only and not (media.is_featured or act.is_featured):
@@ -1279,6 +1464,7 @@ def serve_activity_file(
     stored_filename: str,
     request: Request,
     token: str | None = Query(default=None),
+    download: bool = Query(default=False),
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ):
@@ -1370,4 +1556,9 @@ def serve_activity_file(
             },
         )
 
-    return FileResponse(path=str(file_path), media_type=mime, headers={"Accept-Ranges": "bytes"})
+    resp_headers = {"Accept-Ranges": "bytes"}
+    if download:
+        safe_title = re.sub(r"[^A-Za-z0-9_-]+", "_", (media.title or "activity_media").strip()).strip("_") or "activity_media"
+        resp_headers["Content-Disposition"] = f'attachment; filename="{safe_title}{file_path.suffix}"'
+
+    return FileResponse(path=str(file_path), media_type=mime, headers=resp_headers)

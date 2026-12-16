@@ -8,13 +8,17 @@ export function formatINR(amount: number): string {
   }).format(amount);
 }
 
-export function authMediaUrl(url: string): string {
+export function authMediaUrl(url: string, download = false): string {
   if (!url) return "";
   if (url.startsWith("/api/v1/activities/files/")) {
+    const params = new URLSearchParams();
     const token = localStorage.getItem("playschool_token");
-    if (token) {
+    if (token) params.set("token", token);
+    if (download) params.set("download", "1");
+    const qs = params.toString();
+    if (qs) {
       const sep = url.includes("?") ? "&" : "?";
-      return `${url}${sep}token=${encodeURIComponent(token)}`;
+      return `${url}${sep}${qs}`;
     }
   }
   return url;

@@ -1689,6 +1689,124 @@ def test_activities_phase3_promotion_studio_and_approval(client: TestClient):
     assert client.delete(f"/api/v1/activities/media/{a_promo.json()['id']}", headers=admin_headers).status_code == 200
 
 
+def test_activities_phase4_parent_portal_and_announcements(client: TestClient):
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    parent_headers = _login(client, "rajesh.parent@example.com")
+    sneha_headers = _login(client, "sneha.parent@example.com")
+
+    # Fetch Rajesh's children (Playgroup classroom 1 & Nursery classroom 2) and Sneha's child (LKG classroom 3)
+    rajesh_kids = client.get("/api/v1/children", headers=parent_headers).json()
+    sneha_kids = client.get("/api/v1/children", headers=sneha_headers).json()
+    room1_kid = next(c for c in rajesh_kids if c["classroom_id"] == 1)
+    room2_kid = next(c for c in rajesh_kids if c["classroom_id"] == 2)
+    room3_kid = next(c for c in sneha_kids if c["classroom_id"] == 3)
+
+    # 1. Parent cannot query parent-portal using another parent's child_id (403)
+    assert (
+        client.get(
+            f"/api/v1/activities/parent-portal?child_id={room3_kid['id']}",
+            headers=parent_headers,
+        ).status_code
+        == 403
+    )
+
+    # 2. Admin creates an approved Classroom 2 activity + photo, and Classroom 3 activity + photo
+    png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde"
+    act2 = client.post(
+        "/api/v1/activities",
+        headers=admin_headers,
+        json={
+            "title": "Nursery Origami Celebration",
+            "category": "Art and Craft",
+            "description": "Paper boat folding with Nursery stars.",
+            "activity_date": "2026-12-16",
+            "classroom_id": 2,
+            "visibility": "PARENTS",
+            "is_published": True,
+        },
+    ).json()
+    up2 = client.post(
+        f"/api/v1/activities/{act2['id']}/upload",
+        headers=admin_headers,
+        data={"title_prefix": "Origami Boat"},
+        files=[("files", ("origami.png", png_bytes, "image/png"))],
+    ).json()[0]
+
+    act3 = client.post(
+        "/api/v1/activities",
+        headers=admin_headers,
+        json={
+            "title": "LKG Science Expo Private",
+            "category": "Fun Learning Activities",
+            "description": "LKG classroom private showcase.",
+            "activity_date": "2026-12-16",
+            "classroom_id": 3,
+            "visibility": "PARENTS",
+            "is_published": True,
+        },
+    ).json()
+    up3 = client.post(
+        f"/api/v1/activities/{act3['id']}/upload",
+        headers=admin_headers,
+        data={"title_prefix": "LKG Expo"},
+        files=[("files", ("expo.png", png_bytes, "image/png"))],
+    ).json()[0]
+
+    # 3. Post activity announcements (one for classroom 2, one school-wide, one for classroom 3)
+    client.post(
+        "/api/v1/announcements",
+        headers=admin_headers,
+        json={
+            "title": "Annual Day Dance Rehearsal Notice",
+            "message": "Costume fitting for Nursery Annual Day activity this Friday.",
+            "target_audience": "Rainbow Room",
+            "classroom_id": 2,
+        },
+    )
+    client.post(
+        "/api/v1/announcements",
+        headers=admin_headers,
+        json={
+            "title": "LKG Sports Day Trial",
+            "message": "LKG relay race activity schedule.",
+            "target_audience": "Starlight Room",
+            "classroom_id": 3,
+        },
+    )
+
+    # 4. Rajesh's Parent Portal sees Classroom 2 activity & photo + Classroom 2 announcement, NEVER Classroom 3
+    portal_r2 = client.get(
+        f"/api/v1/activities/parent-portal?child_id={room2_kid['id']}",
+        headers=parent_headers,
+    )
+    assert portal_r2.status_code == 200
+    body_r2 = portal_r2.json()
+    assert any(a["id"] == act2["id"] for a in body_r2["activities"])
+    assert all(a["id"] != act3["id"] for a in body_r2["activities"])
+    assert any(p["id"] == up2["id"] for p in body_r2["photos"])
+    assert any(ann["title"] == "Annual Day Dance Rehearsal Notice" and ann["is_activity_related"] for ann in body_r2["activity_announcements"])
+    assert all(ann["title"] != "LKG Sports Day Trial" for ann in body_r2["activity_announcements"])
+    assert all(p["is_sample_illustrative"] or p["visibility"] == "PUBLIC_PROMO" for p in body_r2["approved_promos"])
+
+    # Switching Rajesh to Classroom 1 child excludes Classroom 2-only event & announcement
+    portal_r1 = client.get(
+        f"/api/v1/activities/parent-portal?child_id={room1_kid['id']}",
+        headers=parent_headers,
+    ).json()
+    assert all(a["id"] != act2["id"] for a in portal_r1["activities"])
+    assert all(ann["title"] != "Annual Day Dance Rehearsal Notice" for ann in portal_r1["activity_announcements"])
+
+    # 5. Permitted photo download works with Content-Disposition attachment; other classroom's photo returns 403
+    dl_ok = client.get(f"{up2['file_url']}?download=1", headers=parent_headers)
+    assert dl_ok.status_code == 200
+    assert "attachment" in dl_ok.headers.get("content-disposition", "")
+    assert client.get(f"{up3['file_url']}?download=1", headers=parent_headers).status_code == 403
+
+    # Clean up test activities
+    assert client.delete(f"/api/v1/activities/{act2['id']}", headers=admin_headers).status_code == 200
+    assert client.delete(f"/api/v1/activities/{act3['id']}", headers=admin_headers).status_code == 200
+
+
 def test_public_enquiry_conversion_and_user_management(client: TestClient):
     enq_res = client.post(
         "/api/v1/enquiries",

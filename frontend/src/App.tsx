@@ -15,16 +15,22 @@ import { FeesPage } from "./pages/FeesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { StudentsPage } from "./pages/StudentsPage";
 import { UsersPage } from "./pages/UsersPage";
-import type { AcademicSubTab } from "./types";
+import type { AcademicSubTab, ActivitiesSubTab } from "./types";
 
 const AppShell: React.FC = () => {
   const { user, loading } = useAuth();
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [academicsSubTab, setAcademicsSubTab] = useState<AcademicSubTab>("subjects");
+  const [activitiesSubTab, setActivitiesSubTab] = useState<ActivitiesSubTab>("dashboard");
 
   const handleOpenAcademics = (subTab: AcademicSubTab = "subjects") => {
     setAcademicsSubTab(subTab);
     setActiveTab("academics");
+  };
+
+  const handleOpenActivities = (subTab: ActivitiesSubTab = "dashboard") => {
+    setActivitiesSubTab(subTab);
+    setActiveTab("activities");
   };
 
   if (loading) {
@@ -42,12 +48,16 @@ const AppShell: React.FC = () => {
   return (
     <Layout activeTab={activeTab} onSelectTab={setActiveTab}>
       {activeTab === "dashboard" && (
-        <DashboardPage onNavigate={setActiveTab} onNavigateToAcademics={handleOpenAcademics} />
+        <DashboardPage
+          onNavigate={setActiveTab}
+          onNavigateToAcademics={handleOpenAcademics}
+          onNavigateToActivities={handleOpenActivities}
+        />
       )}
       {activeTab === "students" && <StudentsPage onNavigate={setActiveTab} />}
       {activeTab === "classrooms" && <ClassroomsPage />}
       {activeTab === "academics" && <AcademicsPage initialSubTab={academicsSubTab} />}
-      {activeTab === "activities" && <ActivitiesPage />}
+      {activeTab === "activities" && <ActivitiesPage initialSubTab={activitiesSubTab} />}
       {activeTab === "attendance" && <AttendancePage />}
       {activeTab === "daily_logs" && <DailyLogsPage />}
       {activeTab === "fees" && <FeesPage />}

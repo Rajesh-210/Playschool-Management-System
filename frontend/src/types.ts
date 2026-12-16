@@ -715,3 +715,35 @@ export interface ActivityDashboardStats {
   featured_activities: SchoolActivityItem[];
   categories_catalog: string[];
 }
+
+export interface ParentActivityChildSummary {
+  id: number;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  classroom_id: number;
+  classroom_name: string;
+  program_level: string;
+}
+
+export interface ParentActivityAnnouncementItem {
+  id: number;
+  title: string;
+  message: string;
+  target_audience: string;
+  classroom_id: number | null;
+  author_name: string;
+  created_at: string;
+  is_activity_related: boolean;
+}
+
+export interface ParentActivitiesPortalResponse {
+  children: ParentActivityChildSummary[];
+  selected_child_id: number | null;
+  activities: SchoolActivityItem[];
+  photos: ActivityMediaItem[];
+  videos: ActivityMediaItem[];
+  approved_promos: ActivityMediaItem[];
+  activity_announcements: ParentActivityAnnouncementItem[];
+  categories_catalog: string[];
+}

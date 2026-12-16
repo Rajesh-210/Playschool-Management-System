@@ -209,7 +209,9 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
                   }`}
                 >
                   <Icon className={`h-4 w-4 ${active ? "text-white" : "text-blue-600"}`} />
-                  {item.label}
+                  {item.id === "activities" && user?.role === "PARENT"
+                    ? "My Child's Activities"
+                    : item.label}
                 </button>
               );
             })}
