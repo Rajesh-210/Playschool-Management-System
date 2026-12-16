@@ -2,6 +2,7 @@
 
 from collections import Counter
 from datetime import date
+import json
 import mimetypes
 from pathlib import Path
 import re
@@ -24,6 +25,8 @@ from app.schemas import (
     ActivityOut,
     ActivityUpdate,
     CategoryCountOut,
+    PromoStudioSaveRequest,
+    PromoTemplateOut,
 )
 from app.security import decode_access_token
 
@@ -178,6 +181,273 @@ ILLUSTRATIVE_SAMPLE_CATALOG = [
     },
 ]
 
+PROMO_STUDIO_TEMPLATES: list[dict[str, object]] = [
+    {
+        "id": "welcome-to-school",
+        "name": "Welcome to Our School",
+        "category": "Classroom Activities",
+        "recommended_channel": "Instagram Reels",
+        "recommended_aspect": "9:16",
+        "palette": "aurora-blue",
+        "music_style": "marimba",
+        "headline": "Welcome to a Joyful World of Early Learning!",
+        "subheadline": "Safe, caring & vibrant preschool classrooms for curious little minds",
+        "cta_text": "Visit Our Campus · Playgroup to 5th Std",
+        "description": "Warm welcome tour introducing caring teachers, colourful classrooms, and joyful learning spaces.",
+        "scenes": [
+            {
+                "image_url": "/samples/classroom-learning.jpg",
+                "caption": "Bright, Safe & Welcoming Preschool Classrooms",
+                "badge": "Welcome",
+                "stickers": ["🏫", "🌟", "😊"],
+            },
+            {
+                "image_url": "/samples/educational-toys.jpg",
+                "caption": "Play-Based Montessori Corners Built for Wonder",
+                "badge": "Warm Spaces",
+                "stickers": ["🧸", "🧩", "✨"],
+            },
+            {
+                "image_url": "/samples/outdoor-sports.jpg",
+                "caption": "Smiles, Friendship & Happy Campus Mornings",
+                "badge": "Our Campus",
+                "stickers": ["☀️", "🌈", "🎈"],
+            },
+        ],
+    },
+    {
+        "id": "fun-learning",
+        "name": "Fun Learning at Our School",
+        "category": "Fun Learning Activities",
+        "recommended_channel": "YouTube Shorts",
+        "recommended_aspect": "9:16",
+        "palette": "mint-emerald",
+        "music_style": "xylophone",
+        "headline": "Every Child Discovers the Joy of Learning!",
+        "subheadline": "Interactive phonics, Montessori STEM toys & storytelling circle time",
+        "cta_text": "Explore Fun Learning · Book a Trial Session",
+        "description": "Energetic reel spotlighting hands-on alphabet circle time, educational toys, and joyful discovery.",
+        "scenes": [
+            {
+                "image_url": "/samples/classroom-learning.jpg",
+                "caption": "Interactive ABC Phonics & Number Games",
+                "badge": "Phonics & Math",
+                "stickers": ["🔤", "🔢", "⭐"],
+            },
+            {
+                "image_url": "/samples/educational-toys.jpg",
+                "caption": "Hands-On Montessori Wooden Blocks & Puzzles",
+                "badge": "STEM Play",
+                "stickers": ["🧱", "🧩", "💡"],
+            },
+            {
+                "image_url": "/samples/storytelling.jpg",
+                "caption": "Engaging Puppet Stories That Build Vocabulary",
+                "badge": "Story Corner",
+                "stickers": ["📚", "🦁", "💫"],
+            },
+        ],
+    },
+    {
+        "id": "little-artists",
+        "name": "Little Artists and Creative Minds",
+        "category": "Drawing and Colouring Activities",
+        "recommended_channel": "Instagram Reels",
+        "recommended_aspect": "9:16",
+        "palette": "sunny-coral",
+        "music_style": "marimba",
+        "headline": "Little Artists · Big Imaginations!",
+        "subheadline": "Nurturing creativity with painting, drawing & colourful crafts",
+        "cta_text": "Unleash Creativity · Join Our Art Studio",
+        "description": "Showcase colourful drawing, finger painting, craft creations, and imaginative expression.",
+        "scenes": [
+            {
+                "image_url": "/samples/art-craft.jpg",
+                "caption": "Watercolours, Crayons & Expressive Little Hands",
+                "badge": "Art Studio",
+                "stickers": ["🎨", "🖌️", "🌈"],
+            },
+            {
+                "image_url": "/samples/dance-music.jpg",
+                "caption": "Creative Movement, Music & Rhythm Expression",
+                "badge": "Music & Dance",
+                "stickers": ["🎶", "💃", "✨"],
+            },
+            {
+                "image_url": "/samples/graduation-fancydress.jpg",
+                "caption": "Imaginative Stage Roles & Proud Young Creators",
+                "badge": "Creative Minds",
+                "stickers": ["🎭", "🌟", "🏆"],
+            },
+        ],
+    },
+    {
+        "id": "happy-kids",
+        "name": "Happy Kids, Happy School",
+        "category": "Outdoor Games",
+        "recommended_channel": "WhatsApp Status",
+        "recommended_aspect": "9:16",
+        "palette": "sunny-coral",
+        "music_style": "xylophone",
+        "headline": "Happy Kids, Happy Hearts, Happy School!",
+        "subheadline": "Where giggles, friendship & gentle care bloom every single day",
+        "cta_text": "See Happy Smiles in Person · Schedule a Visit",
+        "description": "Heartwarming WhatsApp & Reels montage of joyful playground play, music, and friendships.",
+        "scenes": [
+            {
+                "image_url": "/samples/outdoor-sports.jpg",
+                "caption": "Active Outdoor Play & Bright Morning Laughter",
+                "badge": "Happy Play",
+                "stickers": ["⚽", "☀️", "😊"],
+            },
+            {
+                "image_url": "/samples/dance-music.jpg",
+                "caption": "Singing Action Rhymes Together with Friends",
+                "badge": "Joyful Music",
+                "stickers": ["🎵", "🌈", "🎉"],
+            },
+            {
+                "image_url": "/samples/storytelling.jpg",
+                "caption": "Gentle Care & Cheerful Classroom Bonding",
+                "badge": "Happy Hearts",
+                "stickers": ["💛", "🧸", "🌟"],
+            },
+        ],
+    },
+    {
+        "id": "admissions-open",
+        "name": "Admissions Open",
+        "category": "Classroom Activities",
+        "recommended_channel": "School Admission Campaigns",
+        "recommended_aspect": "16:9",
+        "palette": "aurora-blue",
+        "music_style": "marimba",
+        "headline": "Admissions Open 2026–27 · Limited Seats!",
+        "subheadline": "Playgroup, Nursery, LKG, UKG & 1st to 5th Standard · Holistic Early Education",
+        "cta_text": "Enroll Today · Walk In or Call Campus Desk",
+        "description": "High-impact admission campaign highlighting holistic academics, creativity, sports, and care.",
+        "scenes": [
+            {
+                "image_url": "/samples/classroom-learning.jpg",
+                "caption": "Playgroup to 5th Std · Strong Academic & Phonics Base",
+                "badge": "Admissions Open",
+                "stickers": ["🎓", "📚", "⭐"],
+            },
+            {
+                "image_url": "/samples/art-craft.jpg",
+                "caption": "Art, Music, Dance, Taekwondo & Weekly Enrichment",
+                "badge": "All-Round Growth",
+                "stickers": ["🎨", "🎶", "🥋"],
+            },
+            {
+                "image_url": "/samples/outdoor-sports.jpg",
+                "caption": "Safe Campus, Caring Mentors & Live Parent Updates",
+                "badge": "Enroll Now",
+                "stickers": ["🏫", "✅", "🌟"],
+            },
+        ],
+    },
+    {
+        "id": "our-school-activities",
+        "name": "Our School Activities",
+        "category": "Art and Craft",
+        "recommended_channel": "Facebook Posts",
+        "recommended_aspect": "16:9",
+        "palette": "mint-emerald",
+        "music_style": "xylophone",
+        "headline": "Vibrant Co-Curricular Life Every Week!",
+        "subheadline": "Art, Dance, Taekwondo, Storytelling, Sports Day & Celebrations",
+        "cta_text": "Discover Every Activity · Join Our Community",
+        "description": "Widescreen campus highlight reel showcasing our full range of preschool & primary activities.",
+        "scenes": [
+            {
+                "image_url": "/samples/art-craft.jpg",
+                "caption": "Drawing, Colouring & Hands-On Art Workshops",
+                "badge": "Art & Craft",
+                "stickers": ["🎨", "✂️", "🌈"],
+            },
+            {
+                "image_url": "/samples/dance-music.jpg",
+                "caption": "Dance, Music & Confident Stage Performances",
+                "badge": "Performing Arts",
+                "stickers": ["💃", "🎵", "⭐"],
+            },
+            {
+                "image_url": "/samples/outdoor-sports.jpg",
+                "caption": "Outdoor Games, Fitness & Sports Day Energy",
+                "badge": "Sports & Yoga",
+                "stickers": ["⚽", "🏃", "🏆"],
+            },
+        ],
+    },
+    {
+        "id": "festival-celebrations",
+        "name": "Festival Celebrations",
+        "category": "Festivals and Cultural Events",
+        "recommended_channel": "WhatsApp Status",
+        "recommended_aspect": "9:16",
+        "palette": "royal-violet",
+        "music_style": "chimes",
+        "headline": "Celebrating Culture, Values & Joy Together!",
+        "subheadline": "Festivals, Fancy Dress, Independence Day & Annual Day Traditions",
+        "cta_text": "Warm Festive Wishes from Our School Family",
+        "description": "Festive celebration showcase blending cultural attire, floral decor, and proud stage moments.",
+        "scenes": [
+            {
+                "image_url": "/samples/festival-celebrations.jpg",
+                "caption": "Festivals of India · Traditional Attire & Marigolds",
+                "badge": "Festive Spirit",
+                "stickers": ["🪔", "🌼", "🎉"],
+            },
+            {
+                "image_url": "/samples/graduation-fancydress.jpg",
+                "caption": "Fancy Dress Parade & Annual Day Celebrations",
+                "badge": "Cultural Stage",
+                "stickers": ["👑", "🎭", "✨"],
+            },
+            {
+                "image_url": "/samples/dance-music.jpg",
+                "caption": "Music, Rhythms & Joyful Family Memories",
+                "badge": "Together We Shine",
+                "stickers": ["🎶", "💛", "🌟"],
+            },
+        ],
+    },
+    {
+        "id": "day-at-preschool",
+        "name": "A Day at Preschool",
+        "category": "Rhymes and Storytelling",
+        "recommended_channel": "Instagram Reels",
+        "recommended_aspect": "9:16",
+        "palette": "aurora-blue",
+        "music_style": "chimes",
+        "headline": "A Joyful Day at Preschool — Morning to Home Time!",
+        "subheadline": "Circle time, creative crafts, outdoor play & enchanted stories",
+        "cta_text": "Experience a Day With Us · Book Campus Visit",
+        "description": "Step-by-step daily journey showing children arriving with smiles, learning, playing, and storytelling.",
+        "scenes": [
+            {
+                "image_url": "/samples/classroom-learning.jpg",
+                "caption": "09:00 AM · Morning Circle Time, Prayers & Phonics",
+                "badge": "Morning Start",
+                "stickers": ["☀️", "🔤", "🎵"],
+            },
+            {
+                "image_url": "/samples/art-craft.jpg",
+                "caption": "11:00 AM · Creative Painting & Montessori Play",
+                "badge": "Mid-Day Spark",
+                "stickers": ["🎨", "🧩", "🌈"],
+            },
+            {
+                "image_url": "/samples/outdoor-sports.jpg",
+                "caption": "03:00 PM · Outdoor Games, Snacks & Story Corner",
+                "badge": "Happy Playtime",
+                "stickers": ["⚽", "📚", "😊"],
+            },
+        ],
+    },
+]
+
 
 def _media_root() -> Path:
     settings = get_settings()
@@ -281,6 +551,7 @@ def _to_media_out(media: ActivityMedia) -> ActivityMediaOut:
         thumbnail_url=media.thumbnail_url,
         mime_type=media.mime_type,
         file_size_bytes=media.file_size_bytes,
+        promo_config=media.promo_config or "",
         visibility=media.visibility,  # type: ignore[arg-type]
         approval_status=media.approval_status,  # type: ignore[arg-type]
         is_featured=media.is_featured,
@@ -458,6 +729,95 @@ def get_activities_dashboard(
         featured_activities=featured,
         categories_catalog=ACTIVITY_CATEGORIES,
     )
+
+
+@router.get("/promo/templates", response_model=list[PromoTemplateOut])
+def list_promo_templates(
+    _: User = Depends(get_current_user),
+) -> list[PromoTemplateOut]:
+    """Return all 8 School Promotion Studio templates for Reels, Shorts, Status & Admission campaigns."""
+    return [PromoTemplateOut(**tpl) for tpl in PROMO_STUDIO_TEMPLATES]
+
+
+@router.post("/promo/save", response_model=ActivityMediaOut, status_code=status.HTTP_201_CREATED)
+def save_promo_studio_reel(
+    payload: PromoStudioSaveRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("ADMIN", "TEACHER")),
+) -> ActivityMediaOut:
+    """Save a School Promotion Studio reel with template/aspect/branding config and approval workflow."""
+    is_admin = current_user.role == "ADMIN"
+    # Public promotion content always requires Admin approval before publication.
+    approval_status = "APPROVED" if is_admin else "PENDING"
+    is_published = (payload.publish_immediately and approval_status == "APPROVED") if is_admin else False
+    is_featured = payload.is_featured if is_admin else False
+
+    studio_slug = f"{payload.template_id}-{uuid.uuid4().hex[:8]}"
+    config_json = json.dumps(
+        {
+            "template_id": payload.template_id,
+            "channel": payload.channel,
+            "aspect_ratio": payload.aspect_ratio,
+            "headline": payload.headline.strip(),
+            "subheadline": payload.subheadline.strip(),
+            "cta_text": payload.cta_text.strip(),
+            "music_style": payload.music_style,
+            "color_palette": payload.color_palette,
+            "show_watermark": payload.show_watermark,
+            "scenes": [s.model_dump() for s in payload.scenes],
+        }
+    )
+
+    desc = payload.description.strip() or (
+        f"{payload.channel} ({payload.aspect_ratio}) promo video created from template '{payload.template_id}'."
+    )
+    act = SchoolActivity(
+        title=payload.title.strip(),
+        category=payload.category.strip(),
+        description=desc,
+        activity_date=date.today(),
+        classroom_id=None,
+        visibility=payload.visibility,
+        approval_status=approval_status,
+        is_featured=is_featured,
+        is_published=is_published,
+        is_sample_illustrative=payload.is_sample_illustrative,
+        created_by=current_user.id,
+        approved_by=current_user.id if is_admin else None,
+    )
+    db.add(act)
+    db.flush()
+
+    media = ActivityMedia(
+        activity_id=act.id,
+        media_type="VIDEO",
+        title=payload.title.strip(),
+        caption=f"{payload.channel} · {payload.aspect_ratio} · {payload.headline.strip()}",
+        file_url=f"animated://studio/{studio_slug}",
+        stored_filename="",
+        thumbnail_url=payload.scenes[0].image_url,
+        mime_type="video/promo-studio",
+        file_size_bytes=0,
+        promo_config=config_json,
+        visibility=payload.visibility,
+        approval_status=approval_status,
+        is_featured=is_featured,
+        is_published=is_published,
+        is_sample_illustrative=payload.is_sample_illustrative,
+        uploaded_by=current_user.id,
+    )
+    db.add(media)
+    db.commit()
+
+    loaded = db.scalar(
+        select(ActivityMedia)
+        .options(
+            joinedload(ActivityMedia.activity).joinedload(SchoolActivity.classroom),
+            joinedload(ActivityMedia.uploaded_by_user),
+        )
+        .where(ActivityMedia.id == media.id)
+    )
+    return _to_media_out(loaded)
 
 
 @router.get("", response_model=list[ActivityOut])

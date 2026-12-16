@@ -593,6 +593,7 @@ class ActivityMedia(Base):
     thumbnail_url: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     mime_type: Mapped[str] = mapped_column(String(80), nullable=False, default="image/png")
     file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    promo_config: Mapped[str] = mapped_column(Text, nullable=False, default="")
     visibility: Mapped[str] = mapped_column(String(25), nullable=False, default="PARENTS")
     approval_status: Mapped[str] = mapped_column(String(20), nullable=False, default="APPROVED", index=True)
     is_featured: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

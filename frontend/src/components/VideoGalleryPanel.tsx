@@ -16,6 +16,7 @@ import {
 import { apiRequest, authMediaUrl } from "../api/client";
 import { SCHOOL_INFO } from "../constants/school";
 import { AnimatedPreschoolVideoPlayer } from "./AnimatedPreschoolVideoPlayer";
+import { parsePromoConfig, resolvePromoScenesForPlayer } from "./PromotionStudioPanel";
 import { StatusBadge } from "./StatusBadge";
 import type {
   ActivityMediaItem,
@@ -532,18 +533,31 @@ export const VideoGalleryPanel: React.FC<VideoGalleryPanelProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 overflow-y-auto">
           <div className="max-w-4xl w-full">
             {activeVideo.file_url.startsWith("animated://") ? (
-              <AnimatedPreschoolVideoPlayer
-                reelUrl={activeVideo.file_url}
-                title={activeVideo.title}
-                schoolName={brandName}
-                schoolShortName={brandShort}
-                schoolLogoUrl={brandLogo}
-                schoolTagline={schoolProfile?.tagline || SCHOOL_INFO.tagline}
-                schoolAddress={schoolProfile?.address || SCHOOL_INFO.address}
-                schoolPhones={schoolProfile?.phones || SCHOOL_INFO.phones}
-                isSampleIllustrative={activeVideo.is_sample_illustrative}
-                onClose={() => setActiveVideo(null)}
-              />
+              (() => {
+                const cfg = parsePromoConfig(activeVideo.promo_config);
+                return (
+                  <AnimatedPreschoolVideoPlayer
+                    reelUrl={activeVideo.file_url}
+                    title={activeVideo.title}
+                    customHeadline={cfg?.headline}
+                    customSubheadline={cfg?.subheadline}
+                    customCta={cfg?.cta_text}
+                    customScenes={cfg ? resolvePromoScenesForPlayer(cfg.scenes) : undefined}
+                    aspect={cfg?.aspect_ratio || "16:9"}
+                    colorPalette={cfg?.color_palette || "aurora-blue"}
+                    musicStyle={cfg?.music_style || "marimba"}
+                    showWatermark={cfg ? cfg.show_watermark : true}
+                    schoolName={brandName}
+                    schoolShortName={brandShort}
+                    schoolLogoUrl={brandLogo}
+                    schoolTagline={schoolProfile?.tagline || SCHOOL_INFO.tagline}
+                    schoolAddress={schoolProfile?.address || SCHOOL_INFO.address}
+                    schoolPhones={schoolProfile?.phones || SCHOOL_INFO.phones}
+                    isSampleIllustrative={activeVideo.is_sample_illustrative}
+                    onClose={() => setActiveVideo(null)}
+                  />
+                );
+              })()
             ) : (
               <div className="rounded-3xl bg-slate-950 text-white overflow-hidden shadow-2xl border border-white/15">
                 <div className="flex items-center justify-between px-5 py-3 bg-slate-900 border-b border-white/10">

@@ -12,12 +12,62 @@ import {
   X,
 } from "lucide-react";
 
+import type { PromoAspectRatio, PromoMusicStyle, PromoPalette } from "../types";
+
 export interface AnimatedSceneSpec {
   imageUrl: string;
   caption: string;
   badge: string;
   stickers: string[];
 }
+
+const PALETTE_THEMES: Record<
+  PromoPalette,
+  { introStops: [string, string, string]; outroStops: [string, string, string]; accent: string; badgeText: string }
+> = {
+  "aurora-blue": {
+    introStops: ["#0f172a", "#1e3a8a", "#0284c7"],
+    outroStops: ["#0b132b", "#1e3a8a", "#0d9488"],
+    accent: "#7dd3fc",
+    badgeText: "#0369a1",
+  },
+  "sunny-coral": {
+    introStops: ["#3b0764", "#be185d", "#f97316"],
+    outroStops: ["#4c1d95", "#db2777", "#f59e0b"],
+    accent: "#fde68a",
+    badgeText: "#c2410c",
+  },
+  "mint-emerald": {
+    introStops: ["#064e3b", "#0f766e", "#0ea5e9"],
+    outroStops: ["#022c22", "#047857", "#0284c7"],
+    accent: "#6ee7b7",
+    badgeText: "#047857",
+  },
+  "royal-violet": {
+    introStops: ["#1e1b4b", "#5b21b6", "#db2777"],
+    outroStops: ["#1e1b4b", "#4338ca", "#0891b2"],
+    accent: "#e9d5ff",
+    badgeText: "#6d28d9",
+  },
+};
+
+const MUSIC_SCALES: Record<Exclude<PromoMusicStyle, "none">, { type: OscillatorType; intervalMs: number; notes: number[] }> = {
+  marimba: {
+    type: "triangle",
+    intervalMs: 420,
+    notes: [523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33],
+  },
+  xylophone: {
+    type: "sine",
+    intervalMs: 320,
+    notes: [659.25, 783.99, 880.0, 1046.5, 880.0, 783.99, 659.25, 783.99],
+  },
+  chimes: {
+    type: "sine",
+    intervalMs: 520,
+    notes: [440.0, 523.25, 659.25, 783.99, 659.25, 523.25, 493.88, 587.33],
+  },
+};
 
 export const ANIMATED_REEL_PRESETS: Record<
   string,
@@ -127,7 +177,11 @@ interface AnimatedPreschoolVideoPlayerProps {
   customSubheadline?: string;
   customCta?: string;
   customScenes?: AnimatedSceneSpec[];
-  aspect?: "16:9" | "9:16";
+  aspect?: PromoAspectRatio;
+  colorPalette?: PromoPalette;
+  musicStyle?: PromoMusicStyle;
+  showWatermark?: boolean;
+  compact?: boolean;
   title: string;
   schoolName: string;
   schoolShortName?: string;
@@ -151,6 +205,10 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
   customCta = "Admissions Open · Playgroup to 5th Std",
   customScenes,
   aspect = "16:9",
+  colorPalette = "aurora-blue",
+  musicStyle = "marimba",
+  showWatermark = true,
+  compact = false,
   title,
   schoolName,
   schoolShortName = "Edu Vedha",
@@ -162,11 +220,12 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
   onExportComplete,
   onClose,
 }) => {
-  const slug = reelUrl.replace("animated://reel/", "");
+  const slug = reelUrl.replace("animated://reel/", "").replace("animated://studio/", "");
   const preset = ANIMATED_REEL_PRESETS[slug] || ANIMATED_REEL_PRESETS["little-artists-studio"];
   const scenes = customScenes && customScenes.length > 0 ? customScenes : preset.scenes;
   const headline = customHeadline || preset.headline;
   const subheadline = customSubheadline || preset.subheadline;
+  const theme = PALETTE_THEMES[colorPalette] || PALETTE_THEMES["aurora-blue"];
   const totalSec = INTRO_SEC + scenes.length * SCENE_SEC + OUTRO_SEC;
 
   const canvasW = aspect === "9:16" ? 720 : 1280;
@@ -177,6 +236,7 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
   const imagesRef = useRef<Record<string, HTMLImageElement>>({});
   const audioCtxRef = useRef<AudioContext | null>(null);
   const musicTimerRef = useRef<number | null>(null);
+  const drawFrameRef = useRef<(t: number) => void>(() => {});
 
   const [playing, setPlaying] = useState(true);
   const [elapsed, setElapsed] = useState(0);
@@ -196,9 +256,9 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
     });
   }, [schoolLogoUrl, scenes]);
 
-  // Cheerful synthesized marimba notes via Web Audio API when unmuted & playing
+  // Synthesized background music via Web Audio API when unmuted, playing & track selected
   useEffect(() => {
-    if (!playing || muted) {
+    if (!playing || muted || musicStyle === "none") {
       if (musicTimerRef.current) {
         window.clearInterval(musicTimerRef.current);
         musicTimerRef.current = null;
@@ -215,13 +275,13 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
       if (!ctx) return;
       if (ctx.state === "suspended") ctx.resume();
 
-      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33];
+      const cfg = MUSIC_SCALES[musicStyle] || MUSIC_SCALES.marimba;
       let noteIdx = 0;
       const playNote = () => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.value = scale[noteIdx % scale.length];
+        osc.type = cfg.type;
+        osc.frequency.value = cfg.notes[noteIdx % cfg.notes.length];
         noteIdx += 1;
         gain.gain.setValueAtTime(0.06, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
@@ -231,7 +291,7 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
         osc.stop(ctx.currentTime + 0.36);
       };
       playNote();
-      musicTimerRef.current = window.setInterval(playNote, 420);
+      musicTimerRef.current = window.setInterval(playNote, cfg.intervalMs);
     } catch {
       // ignore audio autoplay restrictions cleanly
     }
@@ -241,7 +301,7 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
         musicTimerRef.current = null;
       }
     };
-  }, [playing, muted]);
+  }, [playing, muted, musicStyle]);
 
   // Frame renderer
   const drawFrame = (t: number) => {
@@ -306,9 +366,9 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
       // BRANDED INTRO CARD
       const p = Math.min(1, t / INTRO_SEC);
       const grad = ctx.createLinearGradient(0, 0, W, H);
-      grad.addColorStop(0, "#0f172a");
-      grad.addColorStop(0.55, "#1e3a8a");
-      grad.addColorStop(1, "#0284c7");
+      grad.addColorStop(0, theme.introStops[0]);
+      grad.addColorStop(0.55, theme.introStops[1]);
+      grad.addColorStop(1, theme.introStops[2]);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
 
@@ -332,7 +392,7 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
       ctx.font = `700 ${isVert ? 42 : 48}px "Dancing Script", cursive, Georgia, serif`;
       ctx.fillText(schoolName, W / 2, H * (isVert ? 0.50 : 0.56));
 
-      ctx.fillStyle = "#7dd3fc";
+      ctx.fillStyle = theme.accent;
       ctx.font = `700 ${isVert ? 20 : 22}px "Plus Jakarta Sans", sans-serif`;
       ctx.fillText(schoolTagline.toUpperCase(), W / 2, H * (isVert ? 0.555 : 0.63));
 
@@ -382,21 +442,30 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
       ctx.fillStyle = botGrad;
       ctx.fillRect(0, H * 0.58, W, H * 0.42);
 
-      // Persistent Corner Brand Header (Real Logo + School Name)
-      ctx.save();
-      ctx.fillStyle = "rgba(255,255,255,0.9)";
-      ctx.beginPath();
-      ctx.roundRect(24, 22, isVert ? 330 : 370, 58, 29);
-      ctx.fill();
-      drawCircularLogo(54, 51, 22);
-      ctx.fillStyle = "#0f172a";
-      ctx.textAlign = "left";
-      ctx.font = `700 ${isVert ? 20 : 22}px "Dancing Script", cursive, sans-serif`;
-      ctx.fillText(schoolShortName, 88, 52);
-      ctx.fillStyle = "#0369a1";
-      ctx.font = `700 11px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillText(scene.badge.toUpperCase(), 88, 69);
-      ctx.restore();
+      // Persistent Corner Brand Header + Subtle Background Watermark (Real Logo + School Name)
+      if (showWatermark) {
+        ctx.save();
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.beginPath();
+        ctx.roundRect(24, 22, isVert ? 330 : 370, 58, 29);
+        ctx.fill();
+        drawCircularLogo(54, 51, 22);
+        ctx.fillStyle = "#0f172a";
+        ctx.textAlign = "left";
+        ctx.font = `700 ${isVert ? 20 : 22}px "Dancing Script", cursive, sans-serif`;
+        ctx.fillText(schoolShortName, 88, 52);
+        ctx.fillStyle = theme.badgeText;
+        ctx.font = `700 11px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillText(scene.badge.toUpperCase(), 88, 69);
+
+        // Subtle translucent school name background watermark
+        ctx.globalAlpha = 0.24;
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "right";
+        ctx.font = `700 ${isVert ? 20 : 24}px "Dancing Script", cursive, serif`;
+        ctx.fillText(schoolName, W - 26, H - 20);
+        ctx.restore();
+      }
 
       // Illustrative pill in top-right
       if (isSampleIllustrative) {
@@ -427,7 +496,7 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
       ctx.save();
       const slideUp = Math.max(0, 1 - localT * 4) * 24;
       ctx.textAlign = "center";
-      ctx.fillStyle = "#7dd3fc";
+      ctx.fillStyle = theme.accent;
       ctx.font = `800 ${isVert ? 18 : 16}px "Plus Jakarta Sans", sans-serif`;
       ctx.fillText(subheadline.toUpperCase(), W / 2, H - (isVert ? 150 : 108) + slideUp);
 
@@ -439,9 +508,9 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
       // BRANDED OUTRO CARD
       const p = Math.min(1, (t - (INTRO_SEC + scenes.length * SCENE_SEC)) / OUTRO_SEC);
       const grad = ctx.createLinearGradient(0, 0, W, H);
-      grad.addColorStop(0, "#0b132b");
-      grad.addColorStop(0.5, "#1e3a8a");
-      grad.addColorStop(1, "#0d9488");
+      grad.addColorStop(0, theme.outroStops[0]);
+      grad.addColorStop(0.5, theme.outroStops[1]);
+      grad.addColorStop(1, theme.outroStops[2]);
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
 
@@ -467,6 +536,8 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
     }
   };
 
+  drawFrameRef.current = drawFrame;
+
   // Animation loop
   useEffect(() => {
     let rafId = 0;
@@ -476,14 +547,14 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
       lastTs = now;
       setElapsed((prev) => {
         const next = playing ? (prev + dt >= totalSec ? 0 : prev + dt) : prev;
-        drawFrame(next);
+        drawFrameRef.current(next);
         return next;
       });
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, totalSec, scenes, schoolLogoUrl, schoolName, aspect]);
+  }, [playing, totalSec]);
 
   const handleToggleFullscreen = async () => {
     if (!containerRef.current) return;
@@ -589,7 +660,11 @@ export const AnimatedPreschoolVideoPlayer: React.FC<AnimatedPreschoolVideoPlayer
           height={canvasH}
           className={
             aspect === "9:16"
-              ? "max-h-[62vh] w-auto rounded-2xl shadow-lg"
+              ? compact
+                ? "max-h-[420px] w-auto rounded-2xl shadow-lg"
+                : "max-h-[62vh] w-auto rounded-2xl shadow-lg"
+              : compact
+              ? "w-full max-h-[340px] object-contain rounded-2xl shadow-lg"
               : "w-full max-h-[62vh] object-contain rounded-2xl shadow-lg"
           }
         />

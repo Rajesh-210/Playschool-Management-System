@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { apiRequest, authMediaUrl } from "../api/client";
 import { PageHeroBanner } from "../components/PageHeroBanner";
+import { PromotionStudioPanel } from "../components/PromotionStudioPanel";
 import { StatusBadge } from "../components/StatusBadge";
 import { VideoGalleryPanel } from "../components/VideoGalleryPanel";
 import { SCHOOL_INFO } from "../constants/school";
@@ -372,7 +373,11 @@ export const ActivitiesPage: React.FC<{ initialSubTab?: ActivitiesSubTab }> = ({
       icon: Camera,
     },
     { id: "videos", label: "Video Gallery", icon: Video },
-    { id: "promo", label: "Promotional Videos", icon: Film },
+    {
+      id: "promo",
+      label: isStaff ? "School Promotion Studio" : "Promotional Videos",
+      icon: Film,
+    },
     { id: "manage", label: "Manage Activities", icon: Settings2, roles: ["ADMIN", "TEACHER"] },
   ];
 
@@ -501,7 +506,7 @@ export const ActivitiesPage: React.FC<{ initialSubTab?: ActivitiesSubTab }> = ({
   return (
     <div className="space-y-6">
       <PageHeroBanner
-        eyebrow="School Activities & Moments · Phase 1 & 2"
+        eyebrow="School Activities & Moments · Phase 1–3"
         title={isParent ? "My Child's Activities & School Gallery" : "School Activities & Media Gallery"}
         subtitle={
           isParent
@@ -920,19 +925,18 @@ export const ActivitiesPage: React.FC<{ initialSubTab?: ActivitiesSubTab }> = ({
         />
       )}
 
-      {/* 4. PROMOTIONAL VIDEOS STUDIO PLACEHOLDER (Phase 3) */}
+      {/* 4. SCHOOL PROMOTION STUDIO (Phase 3) */}
       {subTab === "promo" && (
-        <div className="glass-panel rounded-3xl p-8 text-center space-y-3">
-          <Film className="h-10 w-10 text-indigo-600 mx-auto" />
-          <h3 className="text-lg font-extrabold text-slate-900">
-            School Promotion Studio (Reels, Shorts &amp; WhatsApp Status)
-          </h3>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto">
-            Interactive 9:16 Vertical &amp; 16:9 Landscape animated video generator with all 8
-            preschool campaign templates, branded logo intro/outro, background music, and video
-            export comes in <strong>Phase 3</strong>.
-          </p>
-        </div>
+        <PromotionStudioPanel
+          isAdmin={isAdmin}
+          isTeacher={isTeacher}
+          isParent={isParent}
+          schoolProfile={schoolProfile}
+          categories={categories}
+          onRefresh={loadAll}
+          onError={setError}
+          onNotice={setNotice}
+        />
       )}
 
       {/* 5. MANAGE ACTIVITIES & ADMIN CONTROLS (Staff Only) */}

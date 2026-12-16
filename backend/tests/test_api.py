@@ -68,7 +68,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0011_activities_gallery"
+        assert version_row[0] == "0012_promo_studio"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -1565,6 +1565,128 @@ def test_activities_phase2_videos_thumbnails_and_streaming(client: TestClient):
     # Deleting video deletes both video and thumbnail cleanly
     assert client.delete(f"/api/v1/activities/media/{vid_item['id']}", headers=admin_headers).status_code == 200
     assert client.get(vid_item["thumbnail_url"], headers=admin_headers).status_code == 404
+
+
+def test_activities_phase3_promotion_studio_and_approval(client: TestClient):
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    teacher_headers = _login(client, "ananya.teacher@eduvedha.edu")
+    parent_headers = _login(client, "rajesh.parent@example.com")
+
+    # 1. Fetch all 8 Promotion Studio templates
+    tpl_res = client.get("/api/v1/activities/promo/templates", headers=admin_headers)
+    assert tpl_res.status_code == 200
+    tpls = tpl_res.json()
+    assert len(tpls) == 8
+    names = {t["name"] for t in tpls}
+    assert {
+        "Welcome to Our School",
+        "Fun Learning at Our School",
+        "Little Artists and Creative Minds",
+        "Happy Kids, Happy School",
+        "Admissions Open",
+        "Our School Activities",
+        "Festival Celebrations",
+        "A Day at Preschool",
+    } == names
+    assert any(t["recommended_aspect"] == "9:16" for t in tpls)
+    assert any(t["recommended_aspect"] == "16:9" for t in tpls)
+
+    # 2. Parent cannot create/save Promo Studio videos (403)
+    sample_scenes = tpls[0]["scenes"]
+    blocked = client.post(
+        "/api/v1/activities/promo/save",
+        headers=parent_headers,
+        json={
+            "title": "Parent Promo Blocked",
+            "template_id": "welcome-to-school",
+            "channel": "Instagram Reels",
+            "aspect_ratio": "9:16",
+            "headline": "Blocked",
+            "cta_text": "Visit Campus",
+            "scenes": sample_scenes,
+        },
+    )
+    assert blocked.status_code == 403
+
+    # 3. Teacher saves a 9:16 PUBLIC_PROMO reel -> starts PENDING & unpublished (cannot appear in Parent Promo yet)
+    t_promo = client.post(
+        "/api/v1/activities/promo/save",
+        headers=teacher_headers,
+        json={
+            "title": "Admissions Open Instagram Reel",
+            "template_id": "admissions-open",
+            "channel": "Instagram Reels",
+            "aspect_ratio": "9:16",
+            "category": "Classroom Activities",
+            "headline": "Admissions Open 2026-27 · Edu Vedha!",
+            "subheadline": "Playgroup to 5th Standard",
+            "cta_text": "Call 9666464601 to Book a Visit",
+            "music_style": "xylophone",
+            "color_palette": "sunny-coral",
+            "show_watermark": True,
+            "is_sample_illustrative": True,
+            "visibility": "PUBLIC_PROMO",
+            "publish_immediately": True,
+            "scenes": sample_scenes,
+        },
+    )
+    assert t_promo.status_code == 201
+    reel = t_promo.json()
+    assert reel["approval_status"] == "PENDING"
+    assert reel["is_published"] is False
+    assert reel["file_url"].startswith("animated://studio/")
+    assert '"aspect_ratio": "9:16"' in reel["promo_config"]
+
+    # Pending promotion is NOT visible to Parents before Admin approval
+    parent_before = client.get(
+        "/api/v1/activities/media?media_type=VIDEO&gallery_scope=PROMO_SAMPLES",
+        headers=parent_headers,
+    ).json()
+    assert all(m["id"] != reel["id"] for m in parent_before)
+
+    # 4. Admin approves & publishes -> now visible to Parents in PROMO_SAMPLES (never in PARENT_REAL illustrative-free gallery)
+    rev = client.post(
+        f"/api/v1/activities/{reel['activity_id']}/review",
+        headers=admin_headers,
+        json={"decision": "APPROVED", "publish": True, "is_featured": True},
+    )
+    assert rev.status_code == 200
+    assert rev.json()["approval_status"] == "APPROVED"
+    assert rev.json()["is_published"] is True
+
+    parent_after = client.get(
+        "/api/v1/activities/media?media_type=VIDEO&gallery_scope=PROMO_SAMPLES",
+        headers=parent_headers,
+    ).json()
+    assert any(m["id"] == reel["id"] for m in parent_after)
+
+    # 5. Admin creates a 16:9 published campaign directly & verifies Parent Real gallery stays separated
+    a_promo = client.post(
+        "/api/v1/activities/promo/save",
+        headers=admin_headers,
+        json={
+            "title": "Festival Wishes Widescreen Campaign",
+            "template_id": "festival-celebrations",
+            "channel": "Facebook Posts",
+            "aspect_ratio": "16:9",
+            "category": "Festivals and Cultural Events",
+            "headline": "Happy Festive Season!",
+            "cta_text": "Warm Wishes from Edu Vedha",
+            "music_style": "chimes",
+            "color_palette": "royal-violet",
+            "visibility": "PUBLIC_PROMO",
+            "publish_immediately": True,
+            "is_sample_illustrative": True,
+            "scenes": tpls[6]["scenes"],
+        },
+    )
+    assert a_promo.status_code == 201
+    assert a_promo.json()["approval_status"] == "APPROVED"
+    assert a_promo.json()["is_published"] is True
+
+    # Clean up custom studio reels
+    assert client.delete(f"/api/v1/activities/media/{reel['id']}", headers=admin_headers).status_code == 200
+    assert client.delete(f"/api/v1/activities/media/{a_promo.json()['id']}", headers=admin_headers).status_code == 200
 
 
 def test_public_enquiry_conversion_and_user_management(client: TestClient):

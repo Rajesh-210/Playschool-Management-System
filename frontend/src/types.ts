@@ -599,6 +599,44 @@ export type ActivityVisibility = "ADMIN_ONLY" | "PARENTS" | "PUBLIC_PROMO";
 export type ActivityApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type ActivityMediaType = "PHOTO" | "VIDEO";
 export type ActivitiesSubTab = "dashboard" | "photos" | "videos" | "promo" | "manage";
+export type PromoAspectRatio = "9:16" | "16:9";
+export type PromoMusicStyle = "marimba" | "xylophone" | "chimes" | "none";
+export type PromoPalette = "aurora-blue" | "sunny-coral" | "mint-emerald" | "royal-violet";
+
+export interface PromoSceneSpec {
+  image_url: string;
+  caption: string;
+  badge: string;
+  stickers: string[];
+}
+
+export interface PromoTemplateItem {
+  id: string;
+  name: string;
+  category: string;
+  recommended_channel: string;
+  recommended_aspect: PromoAspectRatio;
+  palette: PromoPalette;
+  music_style: PromoMusicStyle;
+  headline: string;
+  subheadline: string;
+  cta_text: string;
+  description: string;
+  scenes: PromoSceneSpec[];
+}
+
+export interface PromoStudioConfig {
+  template_id: string;
+  channel: string;
+  aspect_ratio: PromoAspectRatio;
+  headline: string;
+  subheadline: string;
+  cta_text: string;
+  music_style: PromoMusicStyle;
+  color_palette: PromoPalette;
+  show_watermark: boolean;
+  scenes: PromoSceneSpec[];
+}
 
 export interface SchoolProfileInfo {
   name: string;
@@ -628,6 +666,7 @@ export interface ActivityMediaItem {
   thumbnail_url: string;
   mime_type: string;
   file_size_bytes: number;
+  promo_config?: string;
   visibility: ActivityVisibility;
   approval_status: ActivityApprovalStatus;
   is_featured: boolean;

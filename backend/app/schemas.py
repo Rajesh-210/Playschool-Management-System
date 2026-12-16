@@ -1080,6 +1080,7 @@ class ActivityMediaOut(BaseModel):
     thumbnail_url: str = ""
     mime_type: str
     file_size_bytes: int
+    promo_config: str = ""
     visibility: ActivityVisibility
     approval_status: ActivityApprovalStatus
     is_featured: bool
@@ -1094,6 +1095,7 @@ class ActivityMediaOut(BaseModel):
 class ActivityMediaUpdate(BaseModel):
     title: str | None = Field(default=None, max_length=140)
     caption: str | None = Field(default=None, max_length=1000)
+    promo_config: str | None = Field(default=None, max_length=15000)
     visibility: ActivityVisibility | None = None
     is_featured: bool | None = None
     is_published: bool | None = None
@@ -1173,3 +1175,50 @@ class ActivityDashboardOut(BaseModel):
     recent_activities: list[ActivityOut]
     featured_activities: list[ActivityOut]
     categories_catalog: list[str]
+
+
+PromoAspectRatio = Literal["9:16", "16:9"]
+PromoMusicStyle = Literal["marimba", "xylophone", "chimes", "none"]
+PromoPalette = Literal["aurora-blue", "sunny-coral", "mint-emerald", "royal-violet"]
+
+
+class PromoSceneSpec(BaseModel):
+    image_url: str = Field(min_length=1, max_length=500)
+    caption: str = Field(min_length=2, max_length=160)
+    badge: str = Field(min_length=2, max_length=40)
+    stickers: list[str] = Field(default_factory=list, max_length=6)
+
+
+class PromoTemplateOut(BaseModel):
+    id: str
+    name: str
+    category: str
+    recommended_channel: str
+    recommended_aspect: PromoAspectRatio
+    palette: PromoPalette
+    music_style: PromoMusicStyle
+    headline: str
+    subheadline: str
+    cta_text: str
+    description: str
+    scenes: list[PromoSceneSpec]
+
+
+class PromoStudioSaveRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=140)
+    template_id: str = Field(min_length=2, max_length=60)
+    channel: str = Field(default="Instagram Reels", min_length=2, max_length=60)
+    aspect_ratio: PromoAspectRatio = "9:16"
+    category: str = Field(default="Fun Learning Activities", min_length=2, max_length=60)
+    description: str = Field(default="", max_length=2000)
+    headline: str = Field(min_length=2, max_length=140)
+    subheadline: str = Field(default="", max_length=220)
+    cta_text: str = Field(min_length=2, max_length=180)
+    music_style: PromoMusicStyle = "marimba"
+    color_palette: PromoPalette = "aurora-blue"
+    show_watermark: bool = True
+    is_sample_illustrative: bool = True
+    visibility: ActivityVisibility = "PUBLIC_PROMO"
+    is_featured: bool = False
+    publish_immediately: bool = False
+    scenes: list[PromoSceneSpec] = Field(min_length=1, max_length=6)
