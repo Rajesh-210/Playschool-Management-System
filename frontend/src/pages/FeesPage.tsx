@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   BellRing,
   CheckCircle2,
@@ -95,6 +96,15 @@ export const FeesPage: React.FC = () => {
   useEffect(() => {
     loadData(reminderDate);
   }, [reminderDate]);
+
+  useEffect(() => {
+    if (receiptInvoice) {
+      document.body.classList.add("has-printable-modal");
+    } else {
+      document.body.classList.remove("has-printable-modal");
+    }
+    return () => document.body.classList.remove("has-printable-modal");
+  }, [receiptInvoice]);
 
   const handleDispatchReminders = async () => {
     setError("");
@@ -808,9 +818,10 @@ export const FeesPage: React.FC = () => {
       )}
 
       {/* Printable Official School Fee Receipt Modal */}
-      {receiptInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="printable-receipt relative bg-white rounded-3xl max-w-lg w-full p-7 shadow-2xl border border-slate-200 space-y-5 overflow-hidden">
+      {receiptInvoice &&
+        createPortal(
+          <div className="print-portal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4 overflow-y-auto">
+            <div className="printable-receipt relative bg-white rounded-3xl max-w-lg w-full p-7 shadow-2xl border border-slate-200 space-y-5 overflow-hidden">
             {/* Subtle Official Logo Watermark */}
             <img
               src={SCHOOL_INFO.logoUrl}
@@ -979,8 +990,9 @@ export const FeesPage: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* Edit & Regenerate Invoice Modal */}
       {editingInvoice && (

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Award,
   BarChart3,
@@ -96,6 +97,15 @@ export const ScorecardsPanel: React.FC<ScorecardsPanelProps> = ({
       onError(err instanceof Error ? err.message : "Failed to load published scorecards");
     }
   };
+
+  useEffect(() => {
+    if (activeScorecard) {
+      document.body.classList.add("has-printable-modal");
+    } else {
+      document.body.classList.remove("has-printable-modal");
+    }
+    return () => document.body.classList.remove("has-printable-modal");
+  }, [activeScorecard]);
 
   useEffect(() => {
     if (!selectedYearId) return;
@@ -638,59 +648,60 @@ export const ScorecardsPanel: React.FC<ScorecardsPanelProps> = ({
       )}
 
       {/* Official School-Branded Printable / PDF Scorecard Modal */}
-      {activeScorecard && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/55 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="printable-receipt relative bg-white rounded-3xl max-w-3xl w-full p-7 shadow-2xl border border-slate-200 space-y-5 my-4 overflow-hidden">
-            {/* Subtle Official School Watermark */}
-            <img
-              src={SCHOOL_INFO.logoUrl}
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-72 w-72 rounded-full object-cover opacity-[0.055]"
-            />
+      {activeScorecard &&
+        createPortal(
+          <div className="print-portal-overlay fixed inset-0 z-50 flex items-start justify-center bg-slate-900/55 backdrop-blur-sm p-4 overflow-y-auto">
+            <div className="printable-receipt relative bg-white rounded-3xl max-w-3xl w-full p-7 print:p-5 shadow-2xl border border-slate-200 space-y-5 print:space-y-3.5 my-4 print:my-0 overflow-hidden">
+              {/* Subtle Official School Watermark */}
+              <img
+                src={SCHOOL_INFO.logoUrl}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-72 w-72 rounded-full object-cover opacity-[0.055]"
+              />
 
-            {/* Header with School Logo & Cursive Identity */}
-            <div className="relative flex items-start justify-between gap-4 border-b-2 border-blue-900/15 pb-4">
-              <div className="flex items-center gap-4">
-                <div className="h-18 w-18 rounded-full p-0.5 border-2 border-blue-200 bg-white shadow-sm shrink-0 overflow-hidden">
-                  <img
-                    src={SCHOOL_INFO.logoUrl}
-                    alt={SCHOOL_INFO.name}
-                    className="h-full w-full rounded-full object-cover"
-                  />
+              {/* Header with School Logo & Cursive Identity */}
+              <div className="relative flex items-start justify-between gap-4 border-b-2 border-blue-900/15 pb-4 print:pb-3">
+                <div className="flex items-center gap-4">
+                  <div className="h-16 w-16 rounded-full p-0.5 border-2 border-blue-200 bg-white shadow-sm shrink-0 overflow-hidden">
+                    <img
+                      src={SCHOOL_INFO.logoUrl}
+                      alt={SCHOOL_INFO.name}
+                      className="h-full w-full rounded-full object-cover"
+                    />
+                  </div>
+                  <div>
+                    <h2 className="school-brand-font text-3xl text-blue-950 leading-tight">
+                      {activeScorecard.school_name}
+                    </h2>
+                    <p className="text-xs text-slate-600 mt-0.5">{activeScorecard.school_address}</p>
+                    <p className="text-xs font-bold text-blue-800">
+                      Contact: {activeScorecard.school_phones.join(", ")}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="school-brand-font text-3xl text-blue-950 leading-tight">
-                    {activeScorecard.school_name}
-                  </h2>
-                  <p className="text-xs text-slate-600 mt-0.5">{activeScorecard.school_address}</p>
-                  <p className="text-xs font-bold text-blue-800">
-                    Contact: {activeScorecard.school_phones.join(", ")}
-                  </p>
+
+                <div className="flex items-start gap-2 shrink-0">
+                  <div className="-rotate-6 rounded-xl border-2 border-blue-700 bg-blue-50 px-3 py-1.5 text-center">
+                    <p className="text-[10px] font-black tracking-wider text-blue-900 uppercase">
+                      Report Card
+                    </p>
+                    <p className="text-[11px] font-extrabold text-blue-700">
+                      {activeScorecard.academic_year_name}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveScorecard(null)}
+                    className="no-print rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
 
-              <div className="flex items-start gap-2 shrink-0">
-                <div className="-rotate-6 rounded-xl border-2 border-blue-700 bg-blue-50 px-3 py-1.5 text-center">
-                  <p className="text-[10px] font-black tracking-wider text-blue-900 uppercase">
-                    Report Card
-                  </p>
-                  <p className="text-[11px] font-extrabold text-blue-700">
-                    {activeScorecard.academic_year_name}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveScorecard(null)}
-                  className="no-print rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Examination Title Banner */}
-            <div className="relative flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-blue-900 to-indigo-900 px-5 py-3 text-white">
+              {/* Examination Title Banner */}
+              <div className="relative flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-blue-900 bg-gradient-to-r from-blue-900 to-indigo-900 px-5 py-3 print:py-2.5 text-white">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-widest text-sky-300">
                   Official Academic Progress Report
@@ -937,8 +948,9 @@ export const ScorecardsPanel: React.FC<ScorecardsPanelProps> = ({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 };
