@@ -91,30 +91,9 @@ def _delete_photo_file(stored_filename: str) -> None:
         target.unlink(missing_ok=True)
 
 
-BUNDLED_PORTRAIT_PATH = Path(__file__).resolve().parents[1] / "assets" / "rajesh_creator_portrait.jpg"
-
-
-def _seed_bundled_portrait(row: CreatorProfile) -> None:
-    """Copy the cropped official creator portrait into persistent media_dir if untouched."""
-    if not BUNDLED_PORTRAIT_PATH.is_file():
-        return
-    stored = f"creator_{uuid.uuid4().hex}.jpg"
-    dest = (_media_root() / stored).resolve()
-    if dest.parent != _media_root():
-        return
-    dest.write_bytes(BUNDLED_PORTRAIT_PATH.read_bytes())
-    row.photo_stored_filename = stored
-    row.photo_url = f"/api/v1/creator/photo/{stored}"
-
-
 def ensure_creator_profile(db: Session) -> CreatorProfile:
     row = db.get(CreatorProfile, 1)
     if row is not None:
-        if not row.photo_stored_filename and not row.photo_url and row.updated_by is None:
-            _seed_bundled_portrait(row)
-            if row.photo_stored_filename:
-                db.commit()
-                db.refresh(row)
         return row
     row = CreatorProfile(
         id=1,
@@ -141,7 +120,6 @@ def ensure_creator_profile(db: Session) -> CreatorProfile:
         github_url="",
         linkedin_url="",
     )
-    _seed_bundled_portrait(row)
     db.add(row)
     db.commit()
     db.refresh(row)

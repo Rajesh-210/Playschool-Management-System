@@ -320,20 +320,16 @@ export const MeetTheCreatorSection: React.FC<MeetTheCreatorSectionProps> = ({ pr
                     />
                   ) : (
                     <div className="p-8 text-center space-y-4">
-                      <div className="mx-auto h-28 w-28 rounded-full bg-gradient-to-br from-sky-500/30 via-cyan-400/20 to-violet-600/35 border-2 border-cyan-300/60 flex items-center justify-center shadow-[0_0_40px_rgba(56,189,248,0.4)]">
-                        <span className="text-4xl font-black creator-metallic-text">RC</span>
+                      <div className="mx-auto h-32 w-32 rounded-full bg-gradient-to-br from-sky-500/35 via-cyan-400/20 to-violet-600/40 border-2 border-cyan-300/60 flex items-center justify-center shadow-[0_0_50px_rgba(56,189,248,0.45)]">
+                        <span className="text-5xl font-black creator-metallic-text">RC</span>
                       </div>
-                      <div className="space-y-1">
-                        <p className="text-sm font-extrabold text-white">{profile.full_name}</p>
-                        <p className="text-[11px] text-cyan-300 font-semibold">
-                          DevOps Engineer &amp; Cloud Architect
+                      <div className="space-y-1.5">
+                        <p className="text-base font-black tracking-wide text-white">{profile.full_name}</p>
+                        <p className="text-xs text-cyan-300 font-bold">
+                          {profile.professional_title}
                         </p>
-                        <p className="text-[11px] text-slate-400 leading-relaxed pt-1">
-                          Profile photograph slot ready — upload &amp; crop portrait via{" "}
-                          <span className="text-sky-300 font-semibold">
-                            Admin → Homepage CMS → Meet the Creator
-                          </span>
-                          .
+                        <p className="text-[11px] text-slate-300/90 leading-relaxed pt-1">
+                          Architecting Scalable Cloud Systems, CI/CD Pipelines &amp; Spatial Web Platforms
                         </p>
                       </div>
                     </div>

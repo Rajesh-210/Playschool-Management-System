@@ -1928,8 +1928,7 @@ def test_meet_the_creator_profile_and_photo_storage(client: TestClient):
     assert data["is_visible"] is True
     assert len(data["skill_groups"]) == 3
     assert len(data["project_modules"]) == 11
-    assert data["photo_url"].startswith("/api/v1/creator/photo/creator_")
-    assert client.get(data["photo_url"]).status_code == 200
+    assert data["photo_url"] == ""
 
     # Parent cannot modify creator profile or upload photo (403)
     parent_headers = _login(client, "rajesh.parent@example.com")
