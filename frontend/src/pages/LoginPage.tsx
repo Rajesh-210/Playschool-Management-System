@@ -26,13 +26,6 @@ import { useAuth } from "../context/AuthContext";
 import type { AuthPolicyPublic } from "../types";
 import { validatePassword } from "../utils/validation";
 
-const ADMIN_DEMO = {
-  label: "Admin",
-  email: "admin@eduvedha.edu",
-  password: "Password123!",
-  person: "Meera Nair",
-};
-
 const PROGRAM_BADGE_STYLES: Record<string, string> = {
   Playgroup: "bg-sky-400/20 border-sky-200/50 text-sky-50",
   Nursery: "bg-emerald-400/20 border-emerald-200/50 text-emerald-50",
@@ -157,21 +150,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       await login(email.trim(), password);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid email or password");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleQuickFillAndSignIn = async () => {
-    setEmail(ADMIN_DEMO.email);
-    setPassword(ADMIN_DEMO.password);
-    setError("");
-    setSuccessMsg("");
-    setSubmitting(true);
-    try {
-      await login(ADMIN_DEMO.email, ADMIN_DEMO.password);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign in failed");
     } finally {
       setSubmitting(false);
     }
@@ -548,86 +526,70 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
             {/* OPTION A: PASSWORD LOGIN */}
             {authMode === "password" && (
-              <>
-                <form onSubmit={handlePasswordSubmit} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-800 mb-1.5">
-                      Registered Email Address
-                    </label>
-                    <div className="relative">
-                      <Mail className="h-4 w-4 text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="liquid-glass-input w-full rounded-2xl pl-10 pr-4 py-2.5 text-sm text-slate-900"
-                        placeholder="Enter your registered email"
-                      />
-                    </div>
+              <form onSubmit={handlePasswordSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                    Registered Email Address
+                  </label>
+                  <div className="relative">
+                    <Mail className="h-4 w-4 text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="liquid-glass-input w-full rounded-2xl pl-10 pr-4 py-2.5 text-sm text-slate-900"
+                      placeholder="Enter your registered email"
+                    />
                   </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-bold text-slate-800">Password</label>
-                      <button
-                        type="button"
-                        onClick={() => switchMode("forgot")}
-                        className="text-[11px] font-bold text-blue-700 hover:text-blue-900 hover:underline"
-                      >
-                        Forgot password?
-                      </button>
-                    </div>
-                    <div className="relative">
-                      <Lock className="h-4 w-4 text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="liquid-glass-input w-full rounded-2xl pl-10 pr-10 py-2.5 text-sm text-slate-900"
-                        placeholder="Enter your password"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((s) => !s)}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
-                        aria-label="Toggle password visibility"
-                      >
-                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                    {password.length > 0 && (
-                      <div className="mt-2">
-                        <PasswordCriteriaBox password={password} compact />
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="glass-btn-primary w-full rounded-2xl py-3 text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60"
-                  >
-                    {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {submitting ? "Signing in..." : "Sign In"}
-                  </button>
-                </form>
-
-                <div className="mt-5 pt-4 border-t border-white/75 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-700 font-medium">
-                    Quick {ADMIN_DEMO.label} sign in ({ADMIN_DEMO.person}):
-                  </span>
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={handleQuickFillAndSignIn}
-                    className="font-extrabold text-blue-700 hover:text-blue-900 hover:underline"
-                  >
-                    Enter as {ADMIN_DEMO.label} →
-                  </button>
                 </div>
-              </>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-bold text-slate-800">Password</label>
+                    <button
+                      type="button"
+                      onClick={() => switchMode("forgot")}
+                      className="text-[11px] font-bold text-blue-700 hover:text-blue-900 hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Lock className="h-4 w-4 text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="liquid-glass-input w-full rounded-2xl pl-10 pr-10 py-2.5 text-sm text-slate-900"
+                      placeholder="Enter your password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                      aria-label="Toggle password visibility"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {password.length > 0 && (
+                    <div className="mt-2">
+                      <PasswordCriteriaBox password={password} compact />
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="glass-btn-primary w-full rounded-2xl py-3 text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {submitting ? "Signing in..." : "Sign In"}
+                </button>
+              </form>
             )}
 
             {/* OPTION B: EMAIL OTP LOGIN */}

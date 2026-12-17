@@ -8,7 +8,7 @@ Complete before handing a deployment over to a school Principal, teachers, or pa
 
 | Gap Found in Code | Risk Level | Action Required Before Production |
 | :--- | :--- | :--- |
-| **`ADMIN_DEMO` quick sign-in button still present** in [frontend/src/pages/LoginPage.tsx](../frontend/src/pages/LoginPage.tsx) | **CRITICAL** | Remove `ADMIN_DEMO` & *"Enter as Admin →"* quick-login button before live launch *(Teacher & Parent demos were already removed)*. |
+| **Login page demo quick-login shortcuts** | **RESOLVED** | Removed (`Admin`, `Teacher`, and `Parent` demo quick-fill buttons are all removed from `LoginPage.tsx`). |
 | **Default admin email/password** created if DB starts empty (`admin@eduvedha.edu` / `Password123!`) | **HIGH** | Immediately change Admin password on first login AND/OR update `admin` email to Principal's real address. |
 | **Public `/health` & raw `:3000` / `:8000` / `:5432` port bindings** in `docker-compose.yml` | **HIGH** | Keep `5432` and `8000` blocked in EC2 Security Group / UFW (or bind `127.0.0.1:5432:5432`) so direct unencrypted API/DB access is impossible from the Internet. |
 | **In-memory IP/OTP rate limiters** (`_login_attempts`, `_otp_resend_history` in `routers/auth.py`) | **MEDIUM** | Safe for single-container deployment; must move to **Redis** if ever scaling horizontally across multiple backend containers. |

@@ -182,7 +182,7 @@ Playschool-Management-System/
 
 - **Deployment Targets:** Ubuntu Physical Server ([docs/10](./docs/10-DEPLOYMENT-PHYSICAL-SERVER.md)), AWS EC2 + Jenkins ([docs/11](./docs/11-DEPLOYMENT-AWS-EC2.md)), DigitalOcean / Hetzner / Azure / GCP + Sizing & Cost Comparison ([docs/12](./docs/12-DEPLOYMENT-OTHER-CLOUD.md)).
 - **PostgreSQL Scaling & Backups:** Daily encrypted S3 snapshots via [scripts/backup-postgres.sh](./scripts/backup-postgres.sh) & recovery via [scripts/restore-postgres.sh](./scripts/restore-postgres.sh) (plus `media_uploads` volume archive); RDS migration plan in [docs/13-DATABASE-SCALING-STRATEGY.md](./docs/13-DATABASE-SCALING-STRATEGY.md).
-- **Security & Readiness:** Remove the `ADMIN_DEMO` quick sign-in in `LoginPage.tsx` before handing over to clients, keep `.env` private (`chmod 600`), restrict ports `5432`, `8000`, `8080`, `9090`, `3001` from public access, and verify [docs/15-PRODUCTION-READINESS-CHECKLIST.md](./docs/15-PRODUCTION-READINESS-CHECKLIST.md).
+- **Security & Readiness:** All demo quick-fill login shortcuts are removed from `LoginPage.tsx`, `.env` stays private (`chmod 600`), keep ports `5432`, `8000`, `8080`, `9090`, `3001` blocked from public access, and verify [docs/15-PRODUCTION-READINESS-CHECKLIST.md](./docs/15-PRODUCTION-READINESS-CHECKLIST.md).
 - **Troubleshooting:** Fixes for Nginx `502`, Alembic `varchar(32)`, `.env` Jenkins permissions, Gmail App Passwords, and `sslip.io` HTTPS are documented in [docs/09-TROUBLESHOOTING.md](./docs/09-TROUBLESHOOTING.md).
 
 ---

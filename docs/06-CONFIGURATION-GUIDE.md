@@ -59,7 +59,7 @@ All runtime configuration is injected from environment variables (see [.env.exam
 | `SEED_ON_STARTUP` | `true` | `true` or clean | **`false`** (uses `ensure_minimal_admin_and_classrooms`) |
 | `JWT_SECRET_KEY` | Dev key | Unique staging hex | Unique 256-bit random hex (`openssl rand -hex 32`) |
 | `ENABLE_HTTPS` | `false` (`:5173` / `:3000`) | `true` (`staging.<domain>`) | **`true`** (`portal.<school>.in` or `<IP>.sslip.io`) |
-| Demo Login Shortcuts | Optional | Optional | **Remove `ADMIN_DEMO` quick sign-in from `LoginPage.tsx`** |
+| Demo Login Shortcuts | Not Present | Not Present | **All quick-fill demo presets removed from `LoginPage.tsx`** |
 | `SMTP_USER` / `SMTP_PASS` | Unset (skips live email) | Test sandbox / test Gmail | Real school Gmail App Password or dedicated ESP |
 
 ---

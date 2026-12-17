@@ -73,7 +73,7 @@ Every collected requirement maps directly to the files, database models, and UI 
 | **Email OTP Policy (Enabled, Expiry, Cooldown, Attempts)** | UI: **Staff & Parents → Email OTP Settings** · DB: `auth_settings` | DB (`PUT /api/v1/auth/admin/settings`) |
 | **Gmail SMTP Credentials** | Host `.env`: `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Host env vars (`docker-compose.yml`) |
 | **Domain, HTTPS & CORS** | Host `.env`: `APP_DOMAIN`, `PUBLIC_APP_URL`, `CORS_ORIGINS` → used by [deploy/Caddyfile](../deploy/Caddyfile) & [config.py](../backend/app/config.py) | Host env vars |
-| **Demo Quick-Fill Removal** | [frontend/src/pages/LoginPage.tsx](../frontend/src/pages/LoginPage.tsx) — remove `ADMIN_DEMO` before handing to real clients | Frontend TSX |
+| **Login Quick-Fill Check** | [frontend/src/pages/LoginPage.tsx](../frontend/src/pages/LoginPage.tsx) — ensure all demo login buttons remain disabled/removed | Frontend TSX |
 
 ---
 
@@ -81,7 +81,7 @@ Every collected requirement maps directly to the files, database models, and UI 
 
 1. **Collect Requirements:** Complete Section A checklist with the school owner/Principal.
 2. **Choose Hosting Model:** Decide between single-server Docker (`t3.small`/`t3.medium` EC2 or physical Ubuntu server) or split App + Managed RDS (see [11-DEPLOYMENT-AWS-EC2.md](./11-DEPLOYMENT-AWS-EC2.md)).
-3. **Prepare Branded Branch / Fork:** Replace `frontend/public/edu-vedha-logo.png`, `frontend/index.html` `<title>`, `frontend/src/constants/school.ts` fallback constants, and `FEE_TIERS` in `fees.py` if custom fee tiers differ. Remove `ADMIN_DEMO` quick sign-in in `LoginPage.tsx`.
+3. **Prepare Branded Branch / Fork:** Replace `frontend/public/edu-vedha-logo.png`, `frontend/index.html` `<title>`, `frontend/src/constants/school.ts` fallback constants, and `FEE_TIERS` in `fees.py` if custom fee tiers differ.
 4. **Provision Server & Domain:** Point DNS `A` record (e.g., `portal.newschool.in` → server IP) and open firewall/security group ports `80` and `443`.
 5. **Initialize Clean Production Database:** Set `SEED_ON_STARTUP=false` in `.env` so startup runs Alembic `0001`–`0015` and calls `ensure_minimal_admin_and_classrooms` (no demo student leakage!). If wiping an existing staging test DB, run `python -m app.reset_db`.
 6. **Configure Secrets in `.env`:** Unique `POSTGRES_PASSWORD`, `JWT_SECRET_KEY`, `APP_DOMAIN`, `CORS_ORIGINS`, `PUBLIC_APP_URL`, `GRAFANA_ADMIN_PASSWORD`, and school Gmail App Password (`SMTP_*`).
