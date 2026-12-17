@@ -111,8 +111,8 @@ curl -fsS http://localhost:3000/health
    ```
    Caddy automatically fetches and renews Let's Encrypt TLS certificates inside the `caddy_data` volume. *(ACM is only attached to ALB/CloudFront, not directly inside EC2 containers.)* See [deployment/ssl/README.md](./deployment/ssl/README.md) for Cloudflare tips and apex-to-`www` redirects.
 
-### Step 5: Ongoing Updates, Backups & Disaster Recovery
-- **Deploy updates (Jenkins):** Push to `main` → Jenkins builds backend (`ruff` + `pytest`), builds Vite frontend, runs Trivy scan, and runs `docker compose --profile https up --build -d`.
+### Step 5: Ongoing Updates (GitHub Webhook + Jenkins), Backups & Disaster Recovery
+- **Automatic CI/CD Deploys:** Configure a GitHub Webhook (`http://<EC2-IP>:8080/github-webhook/` + `GitHub hook trigger for GITScm polling`) following [jenkins/README.md](../jenkins/README.md) so every `git push origin main` automatically runs Ruff, Pytest, Vite build, Trivy scan, and `docker compose --profile https up --build -d`.
 - **Daily S3 Backup:** Schedule `S3_BACKUP_BUCKET=your-bucket ./scripts/backup-postgres.sh` via cron (see [08-SECURITY-AND-BACKUP.md](./08-SECURITY-AND-BACKUP.md)).
 - **EC2 Termination Recovery:** Launch new Ubuntu EC2 + Docker → clone repo + restore `.env` → start Postgres container → run `./scripts/restore-postgres.sh <downloaded_s3_dump.sql.gz>` + extract archived `media_uploads` volume → start all containers.
 
