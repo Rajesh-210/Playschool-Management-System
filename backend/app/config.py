@@ -16,13 +16,22 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
     seed_on_startup: bool = True
     media_dir: str = "uploads"
+    public_app_url: str = ""
+    email_provider: str = "smtp"
     smtp_host: str = ""
     smtp_port: int = 587
+    smtp_secure: bool = False
     smtp_user: str = ""
+    smtp_pass: str = ""
     smtp_password: str = ""
     smtp_from: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @property
+    def resolved_smtp_password(self) -> str:
+        """Support both SMTP_PASS (primary) and SMTP_PASSWORD (legacy alias)."""
+        return self.smtp_pass or self.smtp_password
 
     @property
     def cors_origin_list(self) -> list[str]:

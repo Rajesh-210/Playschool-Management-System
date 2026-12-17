@@ -8,6 +8,8 @@ import {
   Camera,
   ClipboardCheck,
   ExternalLink,
+  Eye,
+  EyeOff,
   Globe,
   GraduationCap,
   IndianRupee,
@@ -49,6 +51,7 @@ export type NavTab =
 interface LayoutProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  onForgotOldPassword?: (email: string) => void;
   children: React.ReactNode;
 }
 
@@ -74,12 +77,25 @@ const NAV_ITEMS: {
   { id: "homepage_cms", label: "Homepage CMS", icon: Globe, roles: ["ADMIN"] },
 ];
 
-export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children }) => {
+export const Layout: React.FC<LayoutProps> = ({
+  activeTab,
+  onSelectTab,
+  onForgotOldPassword,
+  children,
+}) => {
   const { user, logout } = useAuth();
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [pwForm, setPwForm] = useState({ current_password: "", new_password: "" });
+  const [pwForm, setPwForm] = useState({
+    current_password: "",
+    new_password: "",
+    confirm_password: "",
+  });
+  const [showCurPw, setShowCurPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [showConfPw, setShowConfPw] = useState(false);
   const [pwMessage, setPwMessage] = useState("");
   const [pwError, setPwError] = useState("");
+  const [pwSubmitting, setPwSubmitting] = useState(false);
 
   const visibleNav = NAV_ITEMS.filter(
     (item) => !item.roles || (user && item.roles.includes(user.role))
@@ -89,20 +105,27 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
     e.preventDefault();
     setPwError("");
     setPwMessage("");
+    if (pwForm.new_password !== pwForm.confirm_password) {
+      setPwError("New password and confirm password do not match.");
+      return;
+    }
     const pwErr = validatePassword(pwForm.new_password);
     if (pwErr) {
       setPwError(pwErr);
       return;
     }
+    setPwSubmitting(true);
     try {
       const res = await apiRequest<{ message: string }>("/auth/change-password", {
         method: "POST",
         body: JSON.stringify(pwForm),
       });
       setPwMessage(res.message);
-      setPwForm({ current_password: "", new_password: "" });
+      setPwForm({ current_password: "", new_password: "", confirm_password: "" });
     } catch (err) {
       setPwError(err instanceof Error ? err.message : "Could not update password");
+    } finally {
+      setPwSubmitting(false);
     }
   };
 
@@ -271,10 +294,15 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
           <form
             onSubmit={handlePasswordChange}
-            className="glass-panel bg-white/95 rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl"
+            className="glass-panel bg-white/95 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-extrabold text-slate-900">Change Password</h3>
+              <div>
+                <h3 className="font-extrabold text-slate-900">Change Password</h3>
+                <p className="text-[11px] text-slate-500">
+                  Update your password or recover access via Email OTP
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowPasswordModal(false)}
@@ -283,26 +311,114 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
                 <X className="h-4 w-4" />
               </button>
             </div>
-            {pwError && <p className="text-xs font-semibold text-rose-700">{pwError}</p>}
-            {pwMessage && <p className="text-xs font-semibold text-emerald-700">{pwMessage}</p>}
-            <input
-              type="password"
-              required
-              placeholder="Current Password"
-              value={pwForm.current_password}
-              onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })}
-              className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
-            />
-            <input
-              type="password"
-              required
-              minLength={8}
-              placeholder="New Password"
-              value={pwForm.new_password}
-              onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
-              className="glass-input w-full rounded-2xl px-3.5 py-2 text-sm"
-            />
+            {pwError && (
+              <div className="rounded-2xl bg-rose-500/15 border border-rose-300/70 px-3 py-2 text-xs font-semibold text-rose-800">
+                {pwError}
+              </div>
+            )}
+            {pwMessage && (
+              <div className="rounded-2xl bg-emerald-500/15 border border-emerald-300/70 px-3 py-2 text-xs font-semibold text-emerald-800">
+                {pwMessage}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Old Password</label>
+                <div className="relative">
+                  <input
+                    type={showCurPw ? "text" : "password"}
+                    required
+                    placeholder="Enter old password"
+                    value={pwForm.current_password}
+                    onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })}
+                    className="glass-input w-full rounded-2xl pl-3.5 pr-10 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurPw((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                    aria-label="Toggle old password visibility"
+                  >
+                    {showCurPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">New Password</label>
+                <div className="relative">
+                  <input
+                    type={showNewPw ? "text" : "password"}
+                    required
+                    minLength={8}
+                    placeholder="Enter new password"
+                    value={pwForm.new_password}
+                    onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
+                    className="glass-input w-full rounded-2xl pl-3.5 pr-10 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPw((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                    aria-label="Toggle new password visibility"
+                  >
+                    {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Confirm New Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showConfPw ? "text" : "password"}
+                    required
+                    minLength={8}
+                    placeholder="Re-enter new password"
+                    value={pwForm.confirm_password}
+                    onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })}
+                    className="glass-input w-full rounded-2xl pl-3.5 pr-10 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfPw((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800"
+                    aria-label="Toggle confirm password visibility"
+                  >
+                    {showConfPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {pwForm.confirm_password && pwForm.new_password !== pwForm.confirm_password && (
+                  <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                    Passwords do not match.
+                  </p>
+                )}
+              </div>
+            </div>
+
             <PasswordCriteriaBox password={pwForm.new_password} compact />
+
+            {onForgotOldPassword && user && (
+              <div className="rounded-2xl bg-sky-500/10 border border-sky-200 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-slate-700">
+                  Forgot your old password?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPasswordModal(false);
+                    onForgotOldPassword(user.email);
+                  }}
+                  className="text-xs font-extrabold text-blue-700 hover:text-blue-900 hover:underline shrink-0"
+                >
+                  Reset using Email OTP →
+                </button>
+              </div>
+            )}
+
             <div className="flex justify-end gap-2">
               <button
                 type="button"
@@ -311,8 +427,12 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onSelectTab, children
               >
                 Close
               </button>
-              <button type="submit" className="glass-btn-primary rounded-xl px-4 py-2 text-xs font-bold">
-                Update Password
+              <button
+                type="submit"
+                disabled={pwSubmitting}
+                className="glass-btn-primary rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-60"
+              >
+                {pwSubmitting ? "Updating..." : "Update Password"}
               </button>
             </div>
           </form>

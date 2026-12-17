@@ -26,11 +26,12 @@ def get_current_user(
     try:
         payload = decode_access_token(token)
         user_id = int(payload.get("sub", "0"))
+        token_version = int(payload.get("tv", 1))
     except (jwt.PyJWTError, ValueError, TypeError):
         raise credentials_exception
 
     user = db.get(User, user_id)
-    if not user or not user.is_active:
+    if not user or not user.is_active or token_version != user.token_version:
         raise credentials_exception
     return user
 

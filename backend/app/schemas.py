@@ -61,6 +61,13 @@ ReminderUrgency = Literal["DUE_SOON", "DUE_TODAY", "OVERDUE"]
 AssessmentType = Literal["MARKS", "GRADE_SKILL"]
 
 
+def _validate_email_address(value: str) -> str:
+    cleaned = value.strip().lower()
+    if not cleaned or not re.fullmatch(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", cleaned):
+        raise ValueError("Please enter a valid email address.")
+    return cleaned
+
+
 class TokenResponse(BaseModel):
     """JWT login response."""
 
@@ -81,11 +88,136 @@ class ChangePasswordRequest(BaseModel):
 
     current_password: str = Field(min_length=1)
     new_password: str = Field(min_length=8, max_length=100)
+    confirm_password: str | None = Field(default=None, min_length=8, max_length=100)
 
     @field_validator("new_password")
     @classmethod
     def check_new_password(cls, value: str) -> str:
         return _validate_strong_password(value)
+
+
+OtpPurpose = Literal["login", "password_reset"]
+
+
+class OtpRequestPayload(BaseModel):
+    """Request an email OTP for either sign-in or password reset."""
+
+    email: str = Field(min_length=3, max_length=180)
+    purpose: OtpPurpose
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, value: str) -> str:
+        return _validate_email_address(value)
+
+
+class OtpRequestResponse(BaseModel):
+    """Generic anti-enumeration response after OTP dispatch."""
+
+    message: str
+    cooldown_seconds: int
+    expires_in_minutes: int
+
+
+class OtpVerifyLoginPayload(BaseModel):
+    """Verify a 6-digit Email OTP to sign in."""
+
+    email: str = Field(min_length=3, max_length=180)
+    otp: str = Field(min_length=6, max_length=6)
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, value: str) -> str:
+        return _validate_email_address(value)
+
+    @field_validator("otp")
+    @classmethod
+    def check_otp(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not re.fullmatch(r"\d{6}", cleaned):
+            raise ValueError("Verification code must be a 6-digit number.")
+        return cleaned
+
+
+class ForgotPasswordVerifyOtpPayload(OtpVerifyLoginPayload):
+    """Verify a 6-digit Email OTP to receive a single-use password reset token."""
+
+
+class ForgotPasswordVerifyOtpResponse(BaseModel):
+    """Short-lived, single-use server-issued reset verification token response."""
+
+    message: str
+    reset_token: str
+    expires_in_minutes: int
+
+
+class ForgotPasswordResetPayload(BaseModel):
+    """Complete forgot-password recovery using the server-verified single-use token."""
+
+    email: str = Field(min_length=3, max_length=180)
+    reset_token: str = Field(min_length=16, max_length=255)
+    new_password: str = Field(min_length=8, max_length=100)
+    confirm_password: str = Field(min_length=8, max_length=100)
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, value: str) -> str:
+        return _validate_email_address(value)
+
+    @field_validator("new_password")
+    @classmethod
+    def check_new_password(cls, value: str) -> str:
+        return _validate_strong_password(value)
+
+
+class AuthPolicyPublicOut(BaseModel):
+    """Non-sensitive authentication capabilities & timings shown on the Login page."""
+
+    enable_email_otp_login: bool
+    enable_otp_password_reset: bool
+    otp_expiry_minutes: int
+    resend_cooldown_seconds: int
+    max_verification_attempts: int
+
+
+class AuthPolicyAdminOut(AuthPolicyPublicOut):
+    """Admin-viewable authentication settings (excludes SMTP credentials)."""
+
+    id: int
+    max_resend_requests_per_window: int
+    resend_window_minutes: int
+    smtp_configured: bool
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AuthPolicyUpdate(BaseModel):
+    """Admin update payload for OTP authentication policy."""
+
+    enable_email_otp_login: bool | None = None
+    enable_otp_password_reset: bool | None = None
+    otp_expiry_minutes: int | None = Field(default=None, ge=1, le=30)
+    resend_cooldown_seconds: int | None = Field(default=None, ge=15, le=600)
+    max_verification_attempts: int | None = Field(default=None, ge=1, le=15)
+    max_resend_requests_per_window: int | None = Field(default=None, ge=1, le=20)
+    resend_window_minutes: int | None = Field(default=None, ge=5, le=120)
+
+
+class AuthAuditLogOut(BaseModel):
+    """Non-sensitive authentication event log entry for Admin security oversight."""
+
+    id: int
+    user_id: int | None
+    email: str
+    event_type: str
+    purpose: str
+    success: bool
+    ip_address: str
+    detail: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserBase(BaseModel):

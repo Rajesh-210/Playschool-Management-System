@@ -834,3 +834,31 @@ export interface CreatorProfileItem {
   linkedin_url: string;
   updated_at: string;
 }
+
+export interface AuthPolicyPublic {
+  enable_email_otp_login: boolean;
+  enable_otp_password_reset: boolean;
+  otp_expiry_minutes: number;
+  resend_cooldown_seconds: number;
+  max_verification_attempts: number;
+}
+
+export interface AuthPolicyAdmin extends AuthPolicyPublic {
+  id: number;
+  max_resend_requests_per_window: number;
+  resend_window_minutes: number;
+  smtp_configured: boolean;
+  updated_at: string;
+}
+
+export interface AuthAuditLogItem {
+  id: number;
+  user_id: number | null;
+  email: string;
+  event_type: string;
+  purpose: string;
+  success: boolean;
+  ip_address: string;
+  detail: string;
+  created_at: string;
+}

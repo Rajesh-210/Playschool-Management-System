@@ -20,8 +20,12 @@ import { UsersPage } from "./pages/UsersPage";
 import type { AcademicSubTab, ActivitiesSubTab } from "./types";
 
 const AppShell: React.FC = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
   const [authView, setAuthView] = useState<"home" | "login">("home");
+  const [loginIntent, setLoginIntent] = useState<{
+    mode?: "password" | "otp" | "forgot";
+    email?: string;
+  }>({});
   const [activeTab, setActiveTab] = useState<NavTab>("dashboard");
   const [academicsSubTab, setAcademicsSubTab] = useState<AcademicSubTab>("subjects");
   const [activitiesSubTab, setActivitiesSubTab] = useState<ActivitiesSubTab>("dashboard");
@@ -46,14 +50,34 @@ const AppShell: React.FC = () => {
 
   if (!user) {
     return authView === "login" ? (
-      <LoginPage onBackToHome={() => setAuthView("home")} />
+      <LoginPage
+        initialMode={loginIntent.mode}
+        initialEmail={loginIntent.email}
+        onBackToHome={() => {
+          setLoginIntent({});
+          setAuthView("home");
+        }}
+      />
     ) : (
-      <HomePage onOpenLogin={() => setAuthView("login")} />
+      <HomePage
+        onOpenLogin={() => {
+          setLoginIntent({});
+          setAuthView("login");
+        }}
+      />
     );
   }
 
   return (
-    <Layout activeTab={activeTab} onSelectTab={setActiveTab}>
+    <Layout
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      onForgotOldPassword={(email) => {
+        setLoginIntent({ mode: "forgot", email });
+        setAuthView("login");
+        logout();
+      }}
+    >
       {activeTab === "dashboard" && (
         <DashboardPage
           onNavigate={setActiveTab}

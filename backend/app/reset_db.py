@@ -12,9 +12,11 @@ from app.models import (
     AdmissionEnquiry,
     Announcement,
     Attendance,
+    AuthAuditLog,
     Child,
     Classroom,
     DailyLog,
+    EmailOtp,
     ExamPattern,
     ExamSchedule,
     FeeInvoice,
@@ -96,6 +98,8 @@ def reset_to_clean_school(db: Session) -> None:
     db.execute(delete(AdmissionEnquiry))
     db.execute(delete(Child))
     db.execute(update(Classroom).values(lead_teacher_id=None))
+    db.execute(delete(EmailOtp))
+    db.execute(delete(AuthAuditLog))
     db.execute(delete(User).where(User.role != "ADMIN"))
     db.commit()
     ensure_minimal_admin_and_classrooms(db)

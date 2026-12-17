@@ -35,6 +35,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # ADMIN, TEACHER, PARENT
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    token_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     children: Mapped[list["Child"]] = relationship("Child", back_populates="parent")
@@ -685,4 +686,63 @@ class CreatorProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
+
+
+class EmailOtp(Base):
+    """Hashed, single-use Email OTP challenges & short-lived password recovery tokens."""
+
+    __tablename__ = "email_otps"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    email: Mapped[str] = mapped_column(String(180), nullable=False, index=True)
+    otp_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    purpose: Mapped[str] = mapped_column(String(30), nullable=False, index=True)  # login | password_reset
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reset_token_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    reset_token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reset_token_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    request_ip: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    user: Mapped["User"] = relationship("User")
+
+
+class AuthSettings(Base):
+    """Singleton Admin-configurable OTP & authentication policy settings (no SMTP secrets stored)."""
+
+    __tablename__ = "auth_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    enable_email_otp_login: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    enable_otp_password_reset: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    otp_expiry_minutes: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    resend_cooldown_seconds: Mapped[int] = mapped_column(Integer, default=60, nullable=False)
+    max_verification_attempts: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    max_resend_requests_per_window: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    resend_window_minutes: Mapped[int] = mapped_column(Integer, default=15, nullable=False)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+
+class AuthAuditLog(Base):
+    """Non-sensitive authentication security audit events (never logs OTPs or passwords)."""
+
+    __tablename__ = "auth_audit_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    email: Mapped[str] = mapped_column(String(180), nullable=False, index=True)
+    event_type: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
+    purpose: Mapped[str] = mapped_column(String(30), nullable=False, default="")
+    success: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    ip_address: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    detail: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 

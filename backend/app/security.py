@@ -53,3 +53,41 @@ def decode_access_token(token: str) -> dict[str, Any]:
     """Decode and validate a JWT access token."""
     settings = get_settings()
     return jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
+
+
+def generate_otp_code() -> str:
+    """Generate a cryptographically secure 6-digit numeric OTP."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def hash_otp_code(email: str, purpose: str, otp: str) -> str:
+    """Compute a keyed HMAC-SHA256 digest of an OTP scoped to normalized email and purpose."""
+    settings = get_settings()
+    message = f"{email.strip().lower()}:{purpose}:{otp.strip()}".encode("utf-8")
+    return hmac.new(settings.jwt_secret_key.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
+def verify_otp_code(email: str, purpose: str, otp: str, stored_hash: str) -> bool:
+    """Constant-time verification of a user-submitted OTP against its stored digest."""
+    candidate = hash_otp_code(email, purpose, otp)
+    return hmac.compare_digest(candidate, stored_hash)
+
+
+def generate_reset_token() -> str:
+    """Generate a cryptographically secure single-use password reset token."""
+    return secrets.token_urlsafe(32)
+
+
+def hash_reset_token(token: str) -> str:
+    """Compute a keyed SHA-256 digest for storing single-use password reset tokens."""
+    settings = get_settings()
+    return hmac.new(
+        settings.jwt_secret_key.encode("utf-8"),
+        token.strip().encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def verify_reset_token(token: str, stored_hash: str) -> bool:
+    """Constant-time comparison for a password recovery reset token."""
+    return hmac.compare_digest(hash_reset_token(token), stored_hash)

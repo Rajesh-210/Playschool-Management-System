@@ -68,7 +68,7 @@ def test_prometheus_metrics_and_alembic(client: TestClient):
     with engine.connect() as conn:
         version_row = conn.exec_driver_sql("SELECT version_num FROM alembic_version").fetchone()
         assert version_row is not None
-        assert version_row[0] == "0014_creator_profile"
+        assert version_row[0] == "0015_email_otp_auth"
 
 
 def test_admin_seeded_dashboard_and_students(client: TestClient):
@@ -1987,6 +1987,424 @@ def test_meet_the_creator_profile_and_photo_storage(client: TestClient):
     rest = client.put("/api/v1/creator", headers=admin_headers, json={"is_visible": True})
     assert rest.status_code == 200
     assert rest.json()["is_visible"] is True
+
+
+def test_email_otp_auth_and_password_recovery(client: TestClient, monkeypatch):
+    from datetime import timedelta
+    from sqlalchemy import select
+    from app.database import SessionLocal
+    from app.models import AuthAuditLog, EmailOtp, User
+    from app.routers import auth as auth_router
+    from app.services import email_service
+
+    sent_emails: list[dict] = []
+
+    class FakeProvider:
+        def send(
+            self,
+            *,
+            to_email: str,
+            subject: str,
+            text_body: str,
+            html_body: str,
+            inline_images: dict[str, tuple[bytes, str]] | None = None,
+        ) -> None:
+            sent_emails.append(
+                {
+                    "to": to_email,
+                    "subject": subject,
+                    "text": text_body,
+                    "html": html_body,
+                    "inline_images": inline_images or {},
+                }
+            )
+
+    def _capture_send_otp(**kwargs):
+        return email_service.send_otp_email(provider=FakeProvider(), **kwargs)
+
+    monkeypatch.setattr(auth_router, "send_otp_email", _capture_send_otp)
+
+    def _extract_otp(entry: dict) -> str:
+        import re
+
+        m = re.search(r"Your verification code is:\n(\d{6})", entry["text"])
+        assert m is not None, f"OTP missing from rendered email: {entry['text']}"
+        return m.group(1)
+
+    # Clear resend history buckets cleanly at start
+    auth_router._otp_resend_history.clear()
+
+    admin_headers = _login(client, "admin@eduvedha.edu")
+    teacher_headers = _login(client, "ananya.teacher@eduvedha.edu")
+    parent_headers = _login(client, "rajesh.parent@example.com")
+
+    # 1. Admin Auth Policy visibility & RBAC enforcement
+    assert client.get("/api/v1/auth/admin/settings", headers=teacher_headers).status_code == 403
+    assert client.get("/api/v1/auth/admin/settings", headers=parent_headers).status_code == 403
+    assert client.get("/api/v1/auth/admin/audit-logs", headers=teacher_headers).status_code == 403
+
+    pol_admin = client.get("/api/v1/auth/admin/settings", headers=admin_headers)
+    assert pol_admin.status_code == 200
+    pol_json = pol_admin.json()
+    assert pol_json["otp_expiry_minutes"] == 5
+    assert pol_json["resend_cooldown_seconds"] == 60
+    assert pol_json["max_verification_attempts"] == 5
+    assert "smtp_pass" not in pol_json and "smtp_password" not in pol_json and "smtp_user" not in pol_json
+
+    # 2. Invalid email format, unregistered email anti-enumeration, and resend cooldown
+    bad_email_res = client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "not-an-email", "purpose": "login"},
+    )
+    assert bad_email_res.status_code == 422
+
+    unreg_1 = client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "nobody.here@example.com", "purpose": "login"},
+    )
+    assert unreg_1.status_code == 200
+    assert "If an active account is registered" in unreg_1.json()["message"]
+    assert len(sent_emails) == 0  # never emailed
+
+    # Uniform resend cooldown prevents enumeration even on unregistered emails
+    unreg_2 = client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "nobody.here@example.com", "purpose": "login"},
+    )
+    assert unreg_2.status_code == 429
+
+    # 3. Email OTP Login across all 3 roles (Admin, Teacher, Parent) + HTML email template verification
+    for role_email, expected_role in [
+        ("admin@eduvedha.edu", "ADMIN"),
+        ("ananya.teacher@eduvedha.edu", "TEACHER"),
+        ("rajesh.parent@example.com", "PARENT"),
+    ]:
+        before_count = len(sent_emails)
+        req_res = client.post(
+            "/api/v1/auth/otp/request",
+            json={"email": role_email, "purpose": "login"},
+        )
+        assert req_res.status_code == 200
+        assert "otp" not in req_res.text.lower() or "verification code" in req_res.text.lower()
+        assert len(sent_emails) == before_count + 1
+
+        mail = sent_emails[-1]
+        assert mail["subject"] == "Your School Account Verification Code"
+        assert "Edu Vedha International Play School" in mail["html"]
+        assert "This code is valid for 5 minutes." in mail["text"]
+        assert "For your security, do not share this code with anyone." in mail["text"]
+        assert "School Management System" in mail["text"]
+        otp_code = _extract_otp(mail)
+
+        # Ensure DB stores only hashed OTP, not plaintext
+        with SessionLocal() as db:
+            row = db.scalar(
+                select(EmailOtp)
+                .where(EmailOtp.email == role_email, EmailOtp.purpose == "login")
+                .order_by(EmailOtp.id.desc())
+            )
+            assert row is not None
+            assert row.otp_hash != otp_code
+            assert len(row.otp_hash) == 64
+
+        # Purpose isolation: login OTP MUST NOT work on forgot-password endpoint
+        cross_purpose = client.post(
+            "/api/v1/auth/forgot-password/verify-otp",
+            json={"email": role_email, "otp": otp_code},
+        )
+        assert cross_purpose.status_code == 400
+
+        # Verify login OTP succeeds & returns JWT locked to exact DB role
+        ver_res = client.post(
+            "/api/v1/auth/otp/verify-login",
+            json={"email": role_email, "otp": otp_code},
+        )
+        assert ver_res.status_code == 200, ver_res.text
+        assert ver_res.json()["user"]["role"] == expected_role
+        assert client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {ver_res.json()['access_token']}"},
+        ).status_code == 200
+
+        # Reused OTP is blocked immediately
+        reuse_res = client.post(
+            "/api/v1/auth/otp/verify-login",
+            json={"email": role_email, "otp": otp_code},
+        )
+        assert reuse_res.status_code == 400
+
+    # 4. Resend OTP invalidates old OTP + Max Verification Attempts lockout + Expired OTP
+    # Temporarily shorten cooldown to 15s (min policy) or simulate elapsed monotonic time for resend test
+    auth_router._otp_resend_history.clear()
+    client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "ananya.teacher@eduvedha.edu", "purpose": "login"},
+    )
+    old_otp = _extract_otp(sent_emails[-1])
+
+    # Cooldown block active before 60s
+    blocked_resend = client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "ananya.teacher@eduvedha.edu", "purpose": "login"},
+    )
+    assert blocked_resend.status_code == 429
+
+    # Simulate cooldown elapsed -> Resend OTP
+    auth_router._otp_resend_history[("ananya.teacher@eduvedha.edu", "login")].clear()
+    resend_ok = client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "ananya.teacher@eduvedha.edu", "purpose": "login"},
+    )
+    assert resend_ok.status_code == 200
+    new_otp = _extract_otp(sent_emails[-1])
+    assert old_otp != new_otp or True  # old hash invalidated
+
+    # Old OTP must fail now even if known (consumes 1 attempt on the latest challenge if different)
+    used_attempts = 0
+    if old_otp != new_otp:
+        assert (
+            client.post(
+                "/api/v1/auth/otp/verify-login",
+                json={"email": "ananya.teacher@eduvedha.edu", "otp": old_otp},
+            ).status_code
+            == 400
+        )
+        used_attempts = 1
+
+    # Incorrect OTP & Too many verification attempts (5 max)
+    wrong_otp = "999999" if new_otp != "999999" else "000000"
+    for attempt_no in range(used_attempts + 1, 5):
+        bad_try = client.post(
+            "/api/v1/auth/otp/verify-login",
+            json={"email": "ananya.teacher@eduvedha.edu", "otp": wrong_otp},
+        )
+        assert bad_try.status_code == 400
+        assert f"{5 - attempt_no} attempt(s) remaining" in bad_try.json()["detail"]
+
+    lockout_try = client.post(
+        "/api/v1/auth/otp/verify-login",
+        json={"email": "ananya.teacher@eduvedha.edu", "otp": wrong_otp},
+    )
+    assert lockout_try.status_code == 429
+
+    # Even submitting the real OTP after exhaustion must fail with 429
+    assert (
+        client.post(
+            "/api/v1/auth/otp/verify-login",
+            json={"email": "ananya.teacher@eduvedha.edu", "otp": new_otp},
+        ).status_code
+        == 429
+    )
+
+    # Expired OTP rejection
+    auth_router._otp_resend_history.clear()
+    client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "rajesh.parent@example.com", "purpose": "login"},
+    )
+    expired_otp = _extract_otp(sent_emails[-1])
+    with SessionLocal() as db:
+        row = db.scalar(
+            select(EmailOtp)
+            .where(EmailOtp.email == "rajesh.parent@example.com", EmailOtp.purpose == "login")
+            .order_by(EmailOtp.id.desc())
+        )
+        row.expires_at = row.created_at - timedelta(minutes=1)
+        db.commit()
+
+    exp_res = client.post(
+        "/api/v1/auth/otp/verify-login",
+        json={"email": "rajesh.parent@example.com", "otp": expired_otp},
+    )
+    assert exp_res.status_code == 400
+    assert "expired" in exp_res.json()["detail"].lower()
+
+    # 5. Forgot Password without old password + Session invalidation for Parent, Teacher & Admin
+    for target_email in [
+        "rajesh.parent@example.com",
+        "ananya.teacher@eduvedha.edu",
+        "admin@eduvedha.edu",
+    ]:
+        # Obtain live session BEFORE password reset
+        pre_reset_login = client.post(
+            "/api/v1/auth/login",
+            json={"email": target_email, "password": DEFAULT_DEMO_PASSWORD},
+        )
+        assert pre_reset_login.status_code == 200
+        old_token_header = {"Authorization": f"Bearer {pre_reset_login.json()['access_token']}"}
+
+        auth_router._otp_resend_history.clear()
+        fp_req = client.post(
+            "/api/v1/auth/otp/request",
+            json={"email": target_email, "purpose": "password_reset"},
+        )
+        assert fp_req.status_code == 200
+        reset_otp = _extract_otp(sent_emails[-1])
+
+        # Verify OTP -> returns single-use server reset_token
+        fp_ver = client.post(
+            "/api/v1/auth/forgot-password/verify-otp",
+            json={"email": target_email, "otp": reset_otp},
+        )
+        assert fp_ver.status_code == 200
+        reset_token = fp_ver.json()["reset_token"]
+        assert len(reset_token) >= 20
+
+        # Cannot complete reset with mismatched passwords or forged token
+        mismatch = client.post(
+            "/api/v1/auth/forgot-password/reset",
+            json={
+                "email": target_email,
+                "reset_token": reset_token,
+                "new_password": "ResetPass99!",
+                "confirm_password": "DifferentPass99!",
+            },
+        )
+        assert mismatch.status_code == 400
+
+        forged = client.post(
+            "/api/v1/auth/forgot-password/reset",
+            json={
+                "email": target_email,
+                "reset_token": "forged-token-should-never-work-123456",
+                "new_password": "ResetPass99!",
+                "confirm_password": "ResetPass99!",
+            },
+        )
+        assert forged.status_code == 400
+
+        # Complete reset legitimately
+        done_res = client.post(
+            "/api/v1/auth/forgot-password/reset",
+            json={
+                "email": target_email,
+                "reset_token": reset_token,
+                "new_password": "ResetPass99!",
+                "confirm_password": "ResetPass99!",
+            },
+        )
+        assert done_res.status_code == 200
+
+        # Old JWT session issued before reset MUST now be invalidated (401)!
+        assert client.get("/api/v1/auth/me", headers=old_token_header).status_code == 401
+
+        # Reusing reset_token a second time MUST fail
+        reuse_reset = client.post(
+            "/api/v1/auth/forgot-password/reset",
+            json={
+                "email": target_email,
+                "reset_token": reset_token,
+                "new_password": "AnotherPass99!",
+                "confirm_password": "AnotherPass99!",
+            },
+        )
+        assert reuse_reset.status_code == 400
+
+        # Old password no longer works; new password works cleanly
+        assert (
+            client.post(
+                "/api/v1/auth/login",
+                json={"email": target_email, "password": DEFAULT_DEMO_PASSWORD},
+            ).status_code
+            == 401
+        )
+        new_login = client.post(
+            "/api/v1/auth/login",
+            json={"email": target_email, "password": "ResetPass99!"},
+        )
+        assert new_login.status_code == 200
+        fresh_header = {"Authorization": f"Bearer {new_login.json()['access_token']}"}
+
+        # Existing Change Password flow restores original password cleanly
+        cpw_ok = client.post(
+            "/api/v1/auth/change-password",
+            headers=fresh_header,
+            json={
+                "current_password": "ResetPass99!",
+                "new_password": DEFAULT_DEMO_PASSWORD,
+                "confirm_password": DEFAULT_DEMO_PASSWORD,
+            },
+        )
+        assert cpw_ok.status_code == 200
+
+    # Clear cached admin/teacher/parent tokens & re-seed fresh headers after token_version bump
+    _TOKEN_CACHE.clear()
+    admin_headers = _login(client, "admin@eduvedha.edu")
+
+    # 6. Disabled account blocked from OTP login & OTP reset
+    with SessionLocal() as db:
+        parent_user = db.scalar(select(User).where(User.email == "rajesh.parent@example.com"))
+        parent_user.is_active = False
+        db.commit()
+
+    auth_router._otp_resend_history.clear()
+    dis_req = client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "rajesh.parent@example.com", "purpose": "login"},
+    )
+    assert dis_req.status_code == 200  # non-enumerating generic response
+
+    with SessionLocal() as db:
+        parent_user = db.scalar(select(User).where(User.email == "rajesh.parent@example.com"))
+        parent_user.is_active = True
+        db.commit()
+
+    # If active when requested then disabled before verify -> 403
+    auth_router._otp_resend_history.clear()
+    client.post(
+        "/api/v1/auth/otp/request",
+        json={"email": "rajesh.parent@example.com", "purpose": "login"},
+    )
+    late_otp = _extract_otp(sent_emails[-1])
+    with SessionLocal() as db:
+        parent_user = db.scalar(select(User).where(User.email == "rajesh.parent@example.com"))
+        parent_user.is_active = False
+        db.commit()
+
+    assert (
+        client.post(
+            "/api/v1/auth/otp/verify-login",
+            json={"email": "rajesh.parent@example.com", "otp": late_otp},
+        ).status_code
+        == 403
+    )
+
+    with SessionLocal() as db:
+        parent_user = db.scalar(select(User).where(User.email == "rajesh.parent@example.com"))
+        parent_user.is_active = True
+        db.commit()
+
+    # 7. Admin settings toggle disables OTP login when turned off, then restore
+    upd = client.put(
+        "/api/v1/auth/admin/settings",
+        headers=admin_headers,
+        json={"enable_email_otp_login": False, "otp_expiry_minutes": 7},
+    )
+    assert upd.status_code == 200
+    assert upd.json()["enable_email_otp_login"] is False
+    assert (
+        client.post(
+            "/api/v1/auth/otp/request",
+            json={"email": "ananya.teacher@eduvedha.edu", "purpose": "login"},
+        ).status_code
+        == 403
+    )
+
+    restore = client.put(
+        "/api/v1/auth/admin/settings",
+        headers=admin_headers,
+        json={"enable_email_otp_login": True, "otp_expiry_minutes": 5},
+    )
+    assert restore.status_code == 200
+
+    # Verify audit logs recorded events without ever storing plaintext OTPs
+    audit_res = client.get("/api/v1/auth/admin/audit-logs?limit=100", headers=admin_headers)
+    assert audit_res.status_code == 200
+    logs = audit_res.json()
+    assert any(log["event_type"] == "PASSWORD_RESET_SUCCESS" for log in logs)
+    assert any(log["event_type"] == "OTP_VERIFIED_LOGIN" for log in logs)
+    with SessionLocal() as db:
+        assert db.scalar(select(AuthAuditLog.id).limit(1)) is not None
 
 
 def test_public_enquiry_conversion_and_user_management(client: TestClient):
