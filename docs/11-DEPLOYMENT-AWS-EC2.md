@@ -102,13 +102,14 @@ docker compose --profile https up --build -d
 curl -fsS http://localhost:3000/health
 ```
 
-### Step 4: DNS & Route 53 (When Using Custom Domain)
-1. In **Route 53 Hosted Zone**, create an **`A` record** `portal.yourschool.in` → your EC2 **Elastic IP** (`TTL 300`).
-2. Update `APP_DOMAIN`, `CORS_ORIGINS`, and `PUBLIC_APP_URL` in `.env` and recreate Caddy/Backend:
+### Step 4: DNS & Route 53 (When Using Custom Domain, e.g. `www.yourschool.com`)
+1. In **Route 53 Hosted Zone** (or your DNS registrar), create **`A` records** for `www` (and optionally `@`) pointing to your EC2 **Elastic IP** (`TTL 300`), and verify propagation with `nslookup www.yourschool.com`.
+2. Ensure Security Group ports **`80` and `443`** are open from `0.0.0.0/0`, then update `APP_DOMAIN`, `PUBLIC_APP_URL`, and `CORS_ORIGINS` in `.env` and recreate Caddy/Backend:
    ```bash
    docker compose --profile https up -d caddy backend
+   docker logs playschool-caddy --tail 40
    ```
-   Caddy automatically fetches and renews Let's Encrypt TLS certificates for `portal.yourschool.in` (stored in `caddy_data` volume). *(ACM is only attached to ALB/CloudFront, not directly inside EC2 containers.)*
+   Caddy automatically fetches and renews Let's Encrypt TLS certificates inside the `caddy_data` volume. *(ACM is only attached to ALB/CloudFront, not directly inside EC2 containers.)* See [deployment/ssl/README.md](./deployment/ssl/README.md) for Cloudflare tips and apex-to-`www` redirects.
 
 ### Step 5: Ongoing Updates, Backups & Disaster Recovery
 - **Deploy updates (Jenkins):** Push to `main` → Jenkins builds backend (`ruff` + `pytest`), builds Vite frontend, runs Trivy scan, and runs `docker compose --profile https up --build -d`.
