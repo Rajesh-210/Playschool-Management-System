@@ -60,13 +60,18 @@ sudo apt-get install -y unattended-upgrades && sudo dpkg-reconfigure -plow unatt
 ## 4. Backup, Media Archive & Log Rotation
 
 ### Automated Daily PostgreSQL Backup ([scripts/backup-postgres.sh](../scripts/backup-postgres.sh))
-1. Dumps `playschool-postgres` with `pg_dump --clean --if-exists | gzip`.
-2. Saves to `/var/backups/playschool/playschool_YYYYMMDD_HHMMSS.sql.gz` and uploads encrypted (`--sse AES256`) to `s3://$S3_BACKUP_BUCKET/playschool-backups/`.
-3. Prunes local snapshots older than `RETENTION_DAYS` (default `7`).
+1. Prepare local directory & script permissions on EC2:
+   ```bash
+   sudo mkdir -p /var/backups/playschool && sudo chown "$USER:$USER" /var/backups/playschool
+   sudo chmod +x scripts/backup-postgres.sh scripts/restore-postgres.sh
+   ```
+2. Run [scripts/backup-postgres.sh](../scripts/backup-postgres.sh) (`pg_dump --clean --if-exists | gzip` → `/var/backups/playschool/playschool_YYYYMMDD_HHMMSS.sql.gz` + encrypted `--sse AES256` upload to `s3://$S3_BACKUP_BUCKET/playschool-backups/`, pruning local snapshots older than `RETENTION_DAYS`, default `7`).
+3. Download a snapshot to your local workstation anytime with `scp` or automate daily backups via `sudo crontab -e`.
+4. Full step-by-step manual, S3 IAM Role, laptop `scp`, media volume archive, and restore instructions: **[deployment/backup-restore/README.md](./deployment/backup-restore/README.md)**.
 
-**Schedule daily at 02:00 AM UTC (`crontab -e`):**
+**Schedule daily at 02:00 AM UTC (`sudo crontab -e`):**
 ```cron
-0 2 * * * S3_BACKUP_BUCKET=eduvedha-db-backups /var/lib/jenkins/workspace/School-CI-CD/scripts/backup-postgres.sh >> /var/log/playschool-backup.log 2>&1
+0 2 * * * S3_BACKUP_BUCKET=school-db-backups /var/lib/jenkins/workspace/<YOUR_JOB_FOLDER>/scripts/backup-postgres.sh >> /var/log/playschool-backup.log 2>&1
 ```
 
 ### Don't Forget `media_uploads` Volume Backups!
