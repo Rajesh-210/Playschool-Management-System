@@ -23,38 +23,15 @@ import { apiRequest } from "../api/client";
 import { PasswordCriteriaBox } from "../components/PasswordCriteriaBox";
 import { SCHOOL_INFO, STANDARD_CATALOG } from "../constants/school";
 import { useAuth } from "../context/AuthContext";
-import type { AuthPolicyPublic, UserRole } from "../types";
+import type { AuthPolicyPublic } from "../types";
 import { validatePassword } from "../utils/validation";
 
-const ROLE_TABS: {
-  role: UserRole;
-  label: string;
-  email: string;
-  password: string;
-  person: string;
-}[] = [
-  {
-    role: "ADMIN",
-    label: "Admin",
-    email: "admin@eduvedha.edu",
-    password: "Password123!",
-    person: "Meera Nair",
-  },
-  {
-    role: "TEACHER",
-    label: "Teacher",
-    email: "ananya.teacher@eduvedha.edu",
-    password: "Password123!",
-    person: "Ananya Sharma",
-  },
-  {
-    role: "PARENT",
-    label: "Parent",
-    email: "rajesh.parent@example.com",
-    password: "Password123!",
-    person: "Rajesh Kumar",
-  },
-];
+const ADMIN_DEMO = {
+  label: "Admin",
+  email: "admin@eduvedha.edu",
+  password: "Password123!",
+  person: "Meera Nair",
+};
 
 const PROGRAM_BADGE_STYLES: Record<string, string> = {
   Playgroup: "bg-sky-400/20 border-sky-200/50 text-sky-50",
@@ -91,7 +68,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [policy, setPolicy] = useState<AuthPolicyPublic>(DEFAULT_POLICY);
 
   // Shared / Password Login state
-  const [selectedRole, setSelectedRole] = useState<UserRole>("PARENT");
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -151,8 +127,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     return () => window.clearInterval(timer);
   }, [cooldown]);
 
-  const activePreset = ROLE_TABS.find((t) => t.role === selectedRole) || ROLE_TABS[0];
-
   const switchMode = (nextMode: AuthMode) => {
     setAuthMode(nextMode);
     setError("");
@@ -189,13 +163,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   };
 
   const handleQuickFillAndSignIn = async () => {
-    setEmail(activePreset.email);
-    setPassword(activePreset.password);
+    setEmail(ADMIN_DEMO.email);
+    setPassword(ADMIN_DEMO.password);
     setError("");
     setSuccessMsg("");
     setSubmitting(true);
     try {
-      await login(activePreset.email, activePreset.password);
+      await login(ADMIN_DEMO.email, ADMIN_DEMO.password);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed");
     } finally {
@@ -575,26 +549,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             {/* OPTION A: PASSWORD LOGIN */}
             {authMode === "password" && (
               <>
-                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-white/40 border border-white/75 mb-4">
-                  {ROLE_TABS.map((tab) => {
-                    const active = selectedRole === tab.role;
-                    return (
-                      <button
-                        key={tab.role}
-                        type="button"
-                        onClick={() => setSelectedRole(tab.role)}
-                        className={`rounded-xl py-1.5 text-[11px] font-bold transition-all ${
-                          active
-                            ? "bg-white text-blue-900 shadow-xs"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
-                      >
-                        {tab.label} Demo
-                      </button>
-                    );
-                  })}
-                </div>
-
                 <form onSubmit={handlePasswordSubmit} className="space-y-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-800 mb-1.5">
@@ -608,7 +562,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         className="liquid-glass-input w-full rounded-2xl pl-10 pr-4 py-2.5 text-sm text-slate-900"
-                        placeholder={activePreset.email}
+                        placeholder="Enter your registered email"
                       />
                     </div>
                   </div>
@@ -662,7 +616,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
                 <div className="mt-5 pt-4 border-t border-white/75 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="text-slate-700 font-medium">
-                    Quick {activePreset.label} sign in ({activePreset.person}):
+                    Quick {ADMIN_DEMO.label} sign in ({ADMIN_DEMO.person}):
                   </span>
                   <button
                     type="button"
@@ -670,7 +624,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     onClick={handleQuickFillAndSignIn}
                     className="font-extrabold text-blue-700 hover:text-blue-900 hover:underline"
                   >
-                    Enter as {activePreset.label} →
+                    Enter as {ADMIN_DEMO.label} →
                   </button>
                 </div>
               </>
