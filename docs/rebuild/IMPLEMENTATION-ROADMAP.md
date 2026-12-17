@@ -1,0 +1,20 @@
+# Implementation Roadmap (12 Phases)
+
+Phased execution blueprint aligned with [COMPLETE-APPLICATION-REBUILD-PROMPT.md](./COMPLETE-APPLICATION-REBUILD-PROMPT.md) and [DATABASE-REBUILD-PLAN.md](./DATABASE-REBUILD-PLAN.md).
+
+---
+
+| Phase | Deliverables | Dependencies | Acceptance Criteria & Tests |
+| :--- | :--- | :--- | :--- |
+| **1. Requirements & Architecture** | Repo layout (`backend/`, `frontend/`, `deploy/`, `scripts/`), `.env.example`, `docker-compose.yml`, API & RBAC contract | None | Verified Compose syntax (`docker compose config -q`), clean repo boundaries |
+| **2. Database Design** | SQLAlchemy 2 models (`models.py`), `alembic` setup, migrations `0001`–`0015`, `reset_db.py` & `seed.py` | Phase 1 | Clean `alembic upgrade head` & `downgrade` on both SQLite and PostgreSQL 16 |
+| **3. Backend Core & Auth** | `config.py`, `security.py`, `auth.py`, `services/email_service.py`, `routers/auth.py` (Password login, Email OTP login, Forgot Password reset with `token_version` revocation, Change Password, Admin OTP policy & audit logs) | Phase 2 | Pytest passes all 3 roles + OTP expiry, 5-attempt lockout, reuse, cooldown, anti-enumeration, session invalidation, Gmail SMTP mocking |
+| **4. Admin Portal Foundation** | `Layout.tsx`, `LoginPage.tsx`, `UsersPage.tsx`, `ClassroomsPage.tsx`, `StudentsPage.tsx`, `AdmissionsPage.tsx`, strict 10-digit phone & alpha-pickup validations | Phase 3 | Admin admits/converts/archives/deletes students; creates/disables users; Teacher/Parent blocked `403` on Admin endpoints |
+| **5. Teacher Portal Operations** | `AttendancePage.tsx`, `DailyLogsPage.tsx`, `AnnouncementsLeavesPage.tsx`, `FeedbackPage.tsx`, `CalendarPage.tsx`, Teacher Campus Hub restrictions | Phase 4 | Teacher marks attendance/diary, resolves concerns, submits teacher leaves; blocked from fees & hidden finance analytics |
+| **6. Parent Portal & Privacy** | Parent-scoped queries (`Child.parent_id == user.id`) across Children, Classrooms, Attendance, Diary, Leaves, Concerns, Fee Ledger, Campus Hub | Phase 5 | Parent A receives `403` or zero visibility into Parent B's child across every endpoint |
+| **7. Academic Modules** | Academic Years, Subjects (`MARKS` vs `GRADE_SKILL`), Exam Patterns, Grading Rules, Exam Timetable scheduling & publishing, student promotion | Phase 4–6 | Full CRUD per class/year; unpublished exam timetables hidden from Parents/Teachers until published |
+| **8. Fees & Examinations** | Tiered `FEE_TIERS`, Joining+3-Term invoicing, Payment recording, Branded INR Receipt print view, 3-day Due Reminders + Teacher Marks Entry (`DRAFT`/`SUBMIT`) → Admin Review → Scorecard generation & PDF print | Phase 7 | Verified fee totals, receipt edit/delete, reminder dedup constraint, mark max bounds, KG vs Primary scorecards & publication gating |
+| **9. Media & Public Website** | `SchoolActivity` & `ActivityMedia` upload/streaming (`100M` Nginx limit), Parent Gallery, 8-template Promotion Studio, `HomePage.tsx` (Three.js 3D hero, About, Classes, Testimonials, Enquiry, Contact), `HomepageCmsPage.tsx`, `MeetTheCreatorSection.tsx` | Phase 8 | Private/unapproved media never leaks publicly or to wrong classroom parents; CMS updates reflect dynamically |
+| **10. Security & Testing** | Security headers middleware, sliding-window rate limits, upload filename sanitization, `ruff check`, full integration `pytest` suite, `tsc -b` | Phases 3–9 | Zero lint warnings, 100% Pytest & TypeScript build pass, zero secrets tracked in Git |
+| **11. Docker & Deployment** | `backend/Dockerfile` (`appuser`), `frontend/Dockerfile` (Nginx), `deploy/Caddyfile` (`sslip.io`/domain Auto-HTTPS), `Jenkinsfile` + Trivy scan | Phase 10 | `docker compose --profile https up --build -d` serves `/health` `200 OK` over HTTPS |
+| **12. Monitoring, Backup & Launch** | Prometheus + Grafana (`--profile monitoring`), `scripts/backup-postgres.sh` (S3 `--sse AES256`), `restore-postgres.sh`, monthly restore drill, Pre-Launch Checklist (`15-PRODUCTION-READINESS-CHECKLIST.md`) | Phase 11 | Tested S3 backup + scratch restore, Grafana dashboard active, `ADMIN_DEMO` removed, handover complete |

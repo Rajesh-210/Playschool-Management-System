@@ -1,190 +1,215 @@
-# Edu Vedha International Play School — Management System
-
-> *"Inspiring Minds, Shaping the Future"*  
-> **Campus:** Sama Nagar, Saheb Nagar, Kalan, Vanasthalipuram, Hyderabad-500070, Telangana  
-> **Contact:** `+91 9666464601`, `+91 9666464689` · **Instagram:** [@edu_vedha](https://www.instagram.com/edu_vedha/) · **Live Portal:** `https://3.80.75.215.sslip.io`
-
----
-
-## 1. Project Overview & UI Theme
-
-A production-ready, fullstack **Playschool Management System** designed specifically for early-childhood campuses (**Playgroup, Nursery, LKG, UKG**).
-
-### Visual Theme: Realistic 3D Royal-Blue & Montessori Glassmorphism
-- **Atmosphere:** Sunlit Montessori classroom backdrop (`frontend/public/edu-vedha-bg.jpg`) layered under multi-depth frosted glass panels (`backdrop-filter: blur(...)`) with specular top-rim highlights and soft 3D elevation shadows.
-- **Brand Identity:** Deep **Royal-Blue 3D Frosted Sidebar** anchored to the circular **Edu Vedha International Play School** crest (`frontend/public/edu-vedha-logo.png`), paired with **smoky radial-donut KPI cards** and **color-tinted 3D Classroom Pods** (Amber for Playgroup, Sky Blue for Nursery, Lavender for LKG, Mint Emerald for UKG).
-- **Real-World School Focus:** Child allergy safety alerts, authorized pickup tracking, parent-friendly storybook daily activity diaries, INR (`₹`) fee invoicing with printable `PAID` receipts, and public admission lead capture.
+<div align="center">
+  <img src="frontend/public/edu-vedha-logo.png" alt="School Crest Logo" width="110" />
+  <h1>Full-Stack School &amp; Playschool Management System</h1>
+  <p><strong>Reference Campus:</strong> Edu Vedha International Play School · Vanasthalipuram, Hyderabad</p>
+  <p>
+    Spatial 3D Public Website · Unified Admin, Teacher &amp; Parent Portals · Email OTP Auth · Tiered INR (₹) Fees · Exams &amp; PDF Scorecards · Activity Gallery &amp; Promo Studio
+  </p>
+</div>
 
 ---
 
-## 2. How We Built It — Tech Stack
+## 1. Project Overview & Objectives
 
-| Layer | Technology | Purpose |
-| :--- | :--- | :--- |
-| **Frontend** | React 18, TypeScript, Vite 6, Tailwind CSS v4, Lucide Icons | Role-based 3D Glassmorphic SPA, radial SVG charts, printable INR fee receipts |
-| **Web Proxy** | Nginx 1.27 Alpine | Serves static React bundle, gzip compression, security headers, proxies `/api/*` & `/health` to backend |
-| **Backend API** | Python 3.12, FastAPI, Pydantic v2 | REST API (`/api/v1/*`), automatic Swagger UI (`/docs`), login rate-limiting, security headers |
-| **ORM & Migrations** | SQLAlchemy 2.1, Alembic | Relational models & safe schema migrations (`alembic_version` auto-stamping on legacy DBs) |
-| **Authentication** | PBKDF2-HMAC-SHA256 + PyJWT (HS256) | Stateless JWT role-based access control (`ADMIN`, `TEACHER`, `PARENT`) + password change |
-| **Database** | PostgreSQL 16 Alpine (SQLite fallback for local tests) | Persistent storage via Docker volume `postgres_data` |
-| **HTTPS / TLS** | Caddy 2 + Let's Encrypt + `sslip.io` | Automatic free HTTPS certificates on ports `80` / `443` |
-| **CI/CD & Quality** | Jenkins (`Jenkinsfile`), Ruff, Pytest, Trivy | Automated lint, 7 API integration tests, frontend build, CVE image scan, local/EC2 deploy |
-| **Observability & Backup** | Prometheus, Grafana, AWS S3 (`backup-postgres.sh`) | `/metrics` scraping, pre-provisioned API dashboard, encrypted daily S3 database snapshots |
+A self-hosted, production-oriented **School & Playschool Management Application** tailored for **Playgroup, Nursery, LKG, UKG, and 1st–5th Standard** (academic and fee tiers extensible up to **12th Standard**).
+
+### Core Objectives
+1. **Eliminate Per-Student SaaS Fees:** Run completely self-hosted in 3 Docker containers (`frontend`, `backend`, `postgres`) on AWS EC2, physical servers, or any cloud VM.
+2. **Unify Campus Operations & Parent Trust:** Combine child medical safety, attendance, daily parent diaries, INR (`₹`) fee invoicing/receipts, exam scorecards, and curated media sharing in one platform.
+3. **Secure Unified Authentication:** Single JWT + Email OTP architecture across **Admin**, **Teacher**, and **Parent** portals with brute-force limits, session revocation, and zero role impersonation.
+4. **White-Label Portability:** Rebrand cleanly for any new school using [docs/07-SCHOOL-ONBOARDING-GUIDE.md](./docs/07-SCHOOL-ONBOARDING-GUIDE.md) and rebuild from zero using [docs/rebuild/COMPLETE-APPLICATION-REBUILD-PROMPT.md](./docs/rebuild/COMPLETE-APPLICATION-REBUILD-PROMPT.md).
 
 ---
 
-## 3. System Architecture & Deployment Flow (Pictorial)
+## 2. Main Features & Portals
 
-### A. Container & Network Architecture
+| Feature Area | Key Capabilities (Verified Implemented) |
+| :--- | :--- |
+| **Authentication & Email OTP** | Password Login, 6-digit **Email OTP Login**, 3-step **Forgot Password OTP Reset** (revokes prior sessions via `token_version`), Old-Password Change, Gmail SMTP delivery, Admin OTP policy & audit logs. |
+| **Public 3D School Website** | Interactive Three.js 3D campus hero, animated intro player, About/Vision/Mission, Classes showcase, Approved Activities gallery, Testimonials, Inline Admission Enquiry form, Google Map + Contact, Admin CMS & optional **Meet the Creator** showcase. |
+| **Admin Portal (`ADMIN`)** | Executive Campus Hub analytics, Lead-to-Student 1-click conversion, Classroom Pods, Student registration (`ACTIVE`/`LEFT`/Delete) + *Proceed to Fee Payment*, Staff/Parent directory, Teacher attendance, Leave approvals, Concerns overview, Fee plans/receipts/reminders, Subjects/Exams/Marks Review/Scorecard publishing, Activity moderation. *(Principal and Admin share `ADMIN`.)* |
+| **Teacher Portal (`TEACHER`)** | Student safety & allergy watch, Daily student attendance + corrections, Parent Daily Diary logs, Draft/Submit numeric marks & KG skill assessments, Class Teacher scorecard remarks, Resolve assigned Parent Concerns, Upload class photos/videos, Teacher leave requests. Blocked from school finances & fee ledgers. |
+| **Parent Portal (`PARENT`)** | Child-owned isolation (`Child.parent_id == user.id`), Multi-child selector, Live diary/attendance/allergy view, Published exam timetables & printable PDF scorecards, INR Fee Ledger + official branded receipts + 3-day reminders, Leave applications, Concern submission with teacher assignment, Approved *My Child's Activities* gallery. |
+| **Not Implemented / Planned** | Weekly/daily class period timetable (only Exam Timetables exist), Separate `PRINCIPAL` RBAC role, Automated background cron emails/SMS/WhatsApp push alerts, Multi-tenant shared DB, S3 media offloading (`media_uploads` uses local Docker volume). |
+
+### Visual Assets in Repository
+| Campus Backdrop | Sample Classroom Activity | Sample Art Studio |
+| :---: | :---: | :---: |
+| ![Campus Backdrop](frontend/public/edu-vedha-bg.jpg) | ![Classroom Learning](frontend/public/samples/classroom-learning.jpg) | ![Art & Craft](frontend/public/samples/art-craft.jpg) |
+
+---
+
+## 3. Technology Stack
+
+- **Frontend:** React 18, TypeScript 5.6, Vite 6, Tailwind CSS v4, Three.js (`^0.187`), Framer Motion (`^15`), GSAP (`^3.15`), Lucide React
+- **Reverse Proxy & TLS:** Nginx 1.27 Alpine (100 MB upload support, security headers, gzip) + Caddy 2 Alpine (free automatic Let's Encrypt HTTPS via `APP_DOMAIN` / `sslip.io`)
+- **Backend API:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic (15 migrations `0001`–`0015`), PyJWT, stdlib `PBKDF2-HMAC-SHA256` & `HMAC-SHA256`, Gmail `smtplib`
+- **Database:** PostgreSQL 16 Alpine (`psycopg` v3 driver; SQLite fallback for local dev/pytest)
+- **Monitoring, CI/CD & Security:** Prometheus + Grafana, Jenkins (`Jenkinsfile`), Trivy CVE container scan, Ruff, Pytest + httpx, automated S3 PostgreSQL backup scripts
+
+---
+
+## 4. System Architecture & CI/CD Diagrams
+
+### Runtime Container Architecture
 ```mermaid
 flowchart LR
-    User["Browser (Admin / Teacher / Parent)<br/>https://3.80.75.215.sslip.io"] -->|Port 443 / 80 HTTPS| Caddy["Caddy 2 Container<br/>Auto Let's Encrypt TLS"]
-    Caddy -->|HTTP :80| Frontend["Frontend Container<br/>Nginx + React 3D Glass UI"]
-    Frontend -->|/api/* & /health| Backend["Backend Container<br/>FastAPI (Non-root appuser :8000)"]
-    Backend -->|SQLAlchemy + Alembic| DB[("PostgreSQL 16<br/>postgres_data volume :5432")]
-    Prom["Prometheus (:9090)<br/>[monitoring profile]"] -->|Scrapes /metrics| Backend
-    Grafana["Grafana (:3001)<br/>[monitoring profile]"] --> Prom
+    Browser["Browser<br/>Admin · Teacher · Parent · Public"] -->|HTTPS :443| Caddy["Caddy 2<br/>Auto TLS (:80/:443)"]
+    Caddy -->|HTTP :80| Frontend["Nginx + React SPA<br/>(Port 3000)"]
+    Frontend -->|"/api/* & /health"| Backend["FastAPI (:8000)<br/>Non-root appuser"]
+    Backend -->|SQLAlchemy + Alembic| DB[("PostgreSQL 16<br/>postgres_data (:5432)")]
+    Backend -->|Photos & Videos| Media[("media_uploads<br/>/app/uploads")]
+    Backend -->|OTP Emails| SMTP["Gmail SMTP (:587/:465)"]
+    Prom["Prometheus (:9090)"] -->|"/metrics"| Backend
+    Grafana["Grafana (:3001)"] --> Prom
 ```
 
-### B. Jenkins CI/CD Pipeline Flow
+### CI/CD Pipeline (`Jenkinsfile`)
 ```mermaid
 flowchart LR
-    Push["Git Push to main"] --> Checkout["1. Checkout SCM"]
-    Checkout --> Validate["2. Validate<br/>docker compose config -q"]
-    Validate --> BackendCI["3. Build Backend Image<br/>ruff check + pytest (7/7)"]
-    BackendCI --> FrontendCI["4. Build Frontend Image<br/>tsc -b + vite build"]
-    FrontendCI --> Trivy["5. Trivy Security Scan<br/>HIGH/CRITICAL (--ignore-unfixed)"]
-    Trivy --> Deploy["6. Deploy on EC2<br/>docker compose --profile https up -d"]
-    Deploy --> Health["7. Verify /health<br/>curl http://localhost:3000/health"]
+    Git["Git Push (main)"] --> Cfg["docker compose config -q"]
+    Cfg --> BE["Build Backend Image<br/>ruff check + pytest (20 tests)"]
+    BE --> FE["Build Frontend Image<br/>tsc -b + vite build"]
+    FE --> Trivy["Trivy CVE Scan<br/>(HIGH/CRITICAL)"]
+    Trivy --> Deploy["Deploy Containers<br/>docker compose --profile https up -d"]
+    Deploy --> Health["Wait for /health 200 OK"]
 ```
 
 ---
 
-## 4. Step-by-Step Deployment Guide (AWS EC2 + Docker + Jenkins)
+## 5. Database Information
 
-### Step 1: Prepare AWS EC2 Instance
-1. Launch an Ubuntu 24.04 LTS EC2 instance (`t3.small` or `t2.micro` with 2 GB swap recommended).
-2. Open **EC2 Security Group** inbound ports:
-   - `22` (SSH) — Your IP
-   - `80` & `443` (HTTP/HTTPS) — `0.0.0.0/0` (for Caddy HTTPS)
-   - `8080` (Jenkins UI / GitHub Webhook) — Your IP / GitHub
-   - `3000` (Optional direct HTTP fallback), `9090` / `3001` (Optional Prometheus / Grafana)
-3. Install Docker & Jenkins on the EC2 instance and allow Jenkins to run Docker:
-   ```bash
-   sudo apt-get update && sudo apt-get install -y git docker.io docker-compose-v2 fontconfig openjdk-17-jre
-   sudo usermod -aG docker ubuntu
-   sudo usermod -aG docker jenkins
-   sudo systemctl enable --now docker jenkins
-   sudo systemctl restart jenkins
-   ```
-
-### Step 2: Configure Jenkins Pipeline
-1. Open `http://<EC2-PUBLIC-IP>:8080` and create a **Pipeline** job.
-2. Under **Pipeline → Definition**, select **Pipeline script from SCM → Git**.
-3. Set Repository URL to your Git repo, Branch to `*/main`, and Script Path to `Jenkinsfile`.
-4. *(Optional)* Enable **GitHub hook trigger for GITScm polling** and configure a GitHub webhook at `http://<EC2-PUBLIC-IP>:8080/github-webhook/`.
-5. Click **Build with Parameters**:
-   - `DEPLOY_TARGET`: `local` (since Docker + Jenkins are on the same EC2 instance)
-   - `ENABLE_HTTPS`: checked (`true`)
-   - `RUN_SECURITY_SCAN`: checked (`true`)
-
-### Step 3: Configure Production Secrets (`.env`)
-In the Jenkins workspace (or `/opt/playschool-management-system/.env` for remote SSH deploys), copy `.env.example` to `.env` and update:
-- `POSTGRES_PASSWORD`: strong unique DB password (also update inside `DATABASE_URL`)
-- `JWT_SECRET_KEY`: generate with `openssl rand -hex 32`
-- `APP_DOMAIN`: `3.80.75.215.sslip.io` (or your custom domain)
-- `CORS_ORIGINS`: `https://3.80.75.215.sslip.io`
-
-### Step 4: Optional Monitoring & S3 Backups
-- **Start Prometheus & Grafana:** `docker compose --profile monitoring up -d` (see [docs/PRODUCTION-OPS.md](./docs/PRODUCTION-OPS.md))
-- **Daily S3 PostgreSQL Backups:** Schedule [scripts/backup-postgres.sh](./scripts/backup-postgres.sh) via `cron` with an EC2 IAM Role attached.
-
-### Local Development (Without Docker)
-- **Backend:** `cd backend && python -m venv .venv && .\.venv\Scripts\activate && pip install -r requirements.txt && uvicorn app.main:app --reload --port 8000` (falls back to SQLite `playschool.db` automatically)
-- **Frontend:** `cd frontend && npm install && npm run dev` (opens `http://localhost:5173`, proxying `/api` to `:8000`)
-- **Tests & Lint:** `cd backend && ruff check app tests && pytest -v`
+- **24 PostgreSQL Tables:** `users`, `email_otps`, `auth_settings`, `auth_audit_logs`, `classrooms`, `children`, `attendance`, `daily_logs`, `fee_invoices`, `fee_reminder_logs`, `announcements`, `leave_requests`, `admission_enquiries`, `parent_feedback`, `teacher_attendance`, `holidays`, `academic_years`, `subjects`, `exam_patterns`, `grading_rules`, `exam_schedules`, `student_marks`, `student_result_summaries`, `school_activities`, `activity_media`, `school_homepage_config`, `parent_testimonials`, `creator_profile`.
+- **Automatic Migrations:** Backend executes `run_migrations()` (`alembic upgrade head`) on container startup ([backend/app/migrate.py](./backend/app/migrate.py)).
+- Full schema & scaling guidance: [docs/05-DATABASE-DOCUMENTATION.md](./docs/05-DATABASE-DOCUMENTATION.md) · [docs/13-DATABASE-SCALING-STRATEGY.md](./docs/13-DATABASE-SCALING-STRATEGY.md)
 
 ---
 
-## 5. How to Use This Project — Role-Based Operations & Pictorial Flows
-
-### Demo / Starter Login Credentials (Default Password: `Password123!`)
-| Role | Name | Email | Capabilities |
-| :--- | :--- | :--- | :--- |
-| **ADMIN** | Meera Nair | `admin@eduvedha.edu` | Full school control: admissions, classrooms, students, fees, staff/parent users, announcements, leaves |
-| **TEACHER** | Ananya Sharma / Priya Verma | `ananya.teacher@eduvedha.edu` / `priya.teacher@eduvedha.edu` | Attendance check-in/out, Parent Diary reports, classroom notices, leave approvals, view enquiries |
-| **PARENT** | Rajesh Kumar / Sneha Patel | `rajesh.parent@example.com` / `sneha.parent@example.com` | View own child's diary, attendance, fee receipts, notices, submit leave requests, change password |
-
-### A. Admin / Principal Workflow
-```mermaid
-flowchart TD
-    A["Parent submits 'Book a Campus Visit'<br/>on Login Page (Public)"] --> B["Admin opens 'Admissions' Tab<br/>Reviews Visit & Notes"]
-    B --> C["Clicks 'Enroll Student'<br/>Auto-creates Parent Login + Child Profile"]
-    C --> D["Admin opens 'Fee Ledger'<br/>Generates Monthly INR Invoice"]
-    D --> E["Parent pays via UPI / Card<br/>Admin clicks 'Mark Paid (UPI)'"]
-    E --> F["Official Receipt Modal with<br/>Edu Vedha Logo & PAID Stamp"]
-```
-- **Manage Staff & Parents:** Open **Staff & Parents** → **Add Staff / Parent** to create accounts or click **Disable / Enable** to control access.
-- **Student Offboarding:** Open **Students & Safety** → click **Mark Left** (recommended: keeps fee receipts & archives the student) or **Delete** (permanently removes test/duplicate records).
-
-### B. Teacher / Caregiver Workflow
-```mermaid
-flowchart LR
-    T1["1. Check Dashboard<br/>Review Allergy & Safety Watch"] --> T2["2. Attendance Tab<br/>Mark PRESENT / LATE / ABSENT<br/>Log Drop-off & Pickup"]
-    T2 --> T3["3. Parent Diary Tab<br/>Log Mood, Meals, Nap,<br/>Potty & Activities"]
-    T3 --> T4["4. Notices & Leaves<br/>Post Class Updates &<br/>Approve Parent Leaves"]
-```
-
-### C. Parent / Guardian Workflow
-```mermaid
-flowchart LR
-    P1["1. Sign In (Parent Tab)<br/>Use Email + Password"] --> P2["2. Dashboard & Parent Diary<br/>Read Today's Meals, Nap,<br/>Mood & Teacher Notes"]
-    P2 --> P3["3. Attendance & Notices<br/>Check Drop-off Time &<br/>Submit Leave Request"]
-    P3 --> P4["4. Fee Ledger<br/>View INR Invoices &<br/>Print Official PAID Receipt"]
-    P4 --> P5["5. Sidebar 'Password'<br/>Update Private Password"]
-```
-
----
-
-## 6. Repository Structure
+## 6. Project Directory Structure
 
 ```text
 Playschool-Management-System/
 ├── backend/
-│   ├── alembic/                 # Database migration scripts (0001_initial_schema.py)
+│   ├── alembic/versions/        # 15 sequential Alembic migrations (0001..0015)
 │   ├── app/
-│   │   ├── routers/             # auth, dashboard, users, classrooms, children, attendance, daily_logs, fees, announcements, leaves, enquiries
-│   │   ├── config.py            # Environment settings
-│   │   ├── database.py          # SQLAlchemy engine & session
-│   │   ├── main.py              # FastAPI app, security headers, /health, /metrics, /school-info
-│   │   ├── migrate.py           # Safe Alembic auto-upgrade & legacy DB stamping
-│   │   ├── models.py            # 9 relational ORM tables
-│   │   ├── schemas.py           # Pydantic request/response schemas
-│   │   ├── security.py          # PBKDF2 password hashing & JWT tokens
-│   │   └── seed.py              # Idempotent demo data seeder
-│   ├── tests/test_api.py        # 7 automated API & RBAC tests
-│   ├── Dockerfile               # Non-root Python 3.12-slim container
-│   ├── pyproject.toml           # Ruff lint configuration
-│   └── requirements.txt
+│   │   ├── routers/             # 20 FastAPI API routers under /api/v1
+│   │   ├── services/            # email_service.py (EmailProvider + Gmail SMTP)
+│   │   ├── auth.py, security.py # JWT, token_version, PBKDF2, HMAC OTP helpers
+│   │   ├── models.py, schemas.py# 24 ORM models + Pydantic validation contracts
+│   │   ├── main.py, migrate.py  # App entrypoint, health, Prometheus /metrics
+│   │   └── seed.py, reset_db.py # Optional dev demo seeder & clean school reset
+│   ├── tests/test_api.py        # 20-test end-to-end FastAPI TestClient suite
+│   ├── Dockerfile & requirements.txt
 ├── frontend/
-│   ├── public/
-│   │   ├── edu-vedha-logo.png   # School circular crest
-│   │   └── edu-vedha-bg.jpg     # Sunlit Montessori classroom backdrop
+│   ├── public/                  # Static school logo, backdrop & sample imagery
 │   ├── src/
-│   │   ├── api/client.ts        # Fetch wrapper + INR formatter
-│   │   ├── constants/school.ts  # School identity, address, phones, links
-│   │   ├── context/AuthContext.tsx
-│   │   ├── components/          # Layout (Royal-Blue Glass Sidebar), StatusBadge
-│   │   └── pages/               # Login, Dashboard, Students, Classrooms, Attendance, DailyLogs, Fees, Notices, Admissions, Users
-│   ├── Dockerfile               # Node 22 build -> Nginx 1.27 Alpine
-│   └── nginx.conf
+│   │   ├── api/, context/, utils/, constants/
+│   │   ├── components/          # Layout, 3D heroes, Exam/Marks/Scorecards/Studio UIs
+│   │   └── pages/               # Public Home, Login/OTP, and portal dashboards
+│   ├── nginx.conf & Dockerfile
 ├── deploy/Caddyfile             # Automatic Let's Encrypt HTTPS proxy
-├── docs/
-│   ├── PRODUCTION-OPS.md        # Alembic, Monitoring, S3 Backups, HTTPS guide
-│   └── SCHOOL-ONBOARDING-GUIDE.md # White-label client handover & customization checklist
-├── jenkins/                     # EC2 deploy script & containerized Jenkins setup
-├── monitoring/                  # Prometheus config & Grafana dashboard JSON
-├── scripts/                     # PostgreSQL S3 backup & restore scripts
-├── docker-compose.yml           # Full stack + optional monitoring & https profiles
-├── Jenkinsfile                  # CI/CD pipeline
-└── prompt.md                    # Master prompt to rebuild this project from scratch
+├── monitoring/                  # Prometheus config & Grafana dashboard provisioning
+├── scripts/                     # backup-postgres.sh, restore-postgres.sh, reset-clean-db.sh
+├── jenkins/                     # Jenkins setup guide & deploy helpers
+├── docs/                        # Comprehensive architecture, onboarding, deployment, user guides & rebuild docs
+├── docker-compose.yml
+├── Jenkinsfile
+└── .env.example
+```
+
+---
+
+## 7. Quick Start: Local Development vs Docker
+
+### A. Local Development (Without Docker)
+1. **Backend (uses local SQLite `playschool.db` automatically when `DATABASE_URL` is unset):**
+   ```bash
+   cd backend
+   python -m venv .venv
+   # Windows: .\.venv\Scripts\activate  |  Linux/macOS: source .venv/bin/activate
+   pip install -r requirements.txt
+   uvicorn app.main:app --reload --port 8000
+   ```
+   Open Swagger API docs at `http://localhost:8000/docs`.
+2. **Frontend:**
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   Open `http://localhost:5173`.
+3. **Run Quality Checks & Automated Tests:**
+   ```bash
+   cd backend && ruff check app tests && pytest -v
+   cd frontend && npm run build
+   ```
+
+### B. Docker Compose Deployment (Recommended)
+1. Create your private environment file from the template:
+   ```bash
+   cp .env.example .env
+   chmod 600 .env
+   ```
+2. Update `.env` with strong `POSTGRES_PASSWORD`, `DATABASE_URL`, `JWT_SECRET_KEY` (`openssl rand -hex 32`), `APP_DOMAIN`, `CORS_ORIGINS`, `PUBLIC_APP_URL`, `SEED_ON_STARTUP=false`, and Gmail App Password credentials (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`).
+3. Start the core 3 containers + Caddy HTTPS proxy:
+   ```bash
+   docker compose --profile https up --build -d
+   curl -fsS http://localhost:3000/health
+   ```
+4. *(Optional)* Start Prometheus (`:9090`) & Grafana (`:3001`):
+   ```bash
+   docker compose --profile https --profile monitoring up -d
+   ```
+
+---
+
+## 8. Database Initialization, Sample Accounts & Login
+
+- **Production (`SEED_ON_STARTUP=false`):** Startup runs Alembic migrations (`0001`–`0015`) and initializes 1 `ADMIN` (`admin@eduvedha.edu`), 9 classrooms (`Playgroup`–`5th Std`), and Academic Year `2026-27` with zero sample students.
+- **Dev / Demo (`SEED_ON_STARTUP=true`):** Seeds starter accounts (password `Password123!`—**change immediately before public exposure!**):
+  - **Admin:** `admin@eduvedha.edu`
+  - **Teachers:** `ananya.teacher@eduvedha.edu`, `priya.teacher@eduvedha.edu`
+  - **Parents:** `rajesh.parent@example.com`, `sneha.parent@example.com`, `vikram.parent@example.com`
+- **How to Log In:**
+  - **Password Login:** Enter registered email + password.
+  - **Email OTP Login:** Enter registered email → **Send OTP** → verify 6-digit email code (5-min validity).
+  - **Forgot Password:** Enter email → verify 6-digit OTP → set & confirm new password without knowing old password (invalidates older active sessions).
+- **Wipe Demo Records Cleanly:** Run `docker exec playschool-backend python -m app.reset_db`.
+
+---
+
+## 9. Production Operations, Backups, Security & Troubleshooting Overview
+
+- **Deployment Targets:** Ubuntu Physical Server ([docs/10](./docs/10-DEPLOYMENT-PHYSICAL-SERVER.md)), AWS EC2 + Jenkins ([docs/11](./docs/11-DEPLOYMENT-AWS-EC2.md)), DigitalOcean / Hetzner / Azure / GCP + Sizing & Cost Comparison ([docs/12](./docs/12-DEPLOYMENT-OTHER-CLOUD.md)).
+- **PostgreSQL Scaling & Backups:** Daily encrypted S3 snapshots via [scripts/backup-postgres.sh](./scripts/backup-postgres.sh) & recovery via [scripts/restore-postgres.sh](./scripts/restore-postgres.sh) (plus `media_uploads` volume archive); RDS migration plan in [docs/13-DATABASE-SCALING-STRATEGY.md](./docs/13-DATABASE-SCALING-STRATEGY.md).
+- **Security & Readiness:** Remove the `ADMIN_DEMO` quick sign-in in `LoginPage.tsx` before handing over to clients, keep `.env` private (`chmod 600`), restrict ports `5432`, `8000`, `8080`, `9090`, `3001` from public access, and verify [docs/15-PRODUCTION-READINESS-CHECKLIST.md](./docs/15-PRODUCTION-READINESS-CHECKLIST.md).
+- **Troubleshooting:** Fixes for Nginx `502`, Alembic `varchar(32)`, `.env` Jenkins permissions, Gmail App Passwords, and `sslip.io` HTTPS are documented in [docs/09-TROUBLESHOOTING.md](./docs/09-TROUBLESHOOTING.md).
+
+---
+
+## 10. Complete Documentation Index
+
+| Document | Audience / Topic |
+| :--- | :--- |
+| [01-PROJECT-OVERVIEW.md](./docs/01-PROJECT-OVERVIEW.md) | Vision, stakeholders, goals & implementation status matrix |
+| [02-TECHNOLOGY-STACK.md](./docs/02-TECHNOLOGY-STACK.md) | Verified frameworks, packages, versions & rationale |
+| [03-FEATURES-AND-FUNCTIONALITY.md](./docs/03-FEATURES-AND-FUNCTIONALITY.md) | Deep module specs, permissions, rules & planned gaps |
+| [04-ARCHITECTURE.md](./docs/04-ARCHITECTURE.md) | Container topology, OTP sequence diagram & multi-tenant check |
+| [05-DATABASE-DOCUMENTATION.md](./docs/05-DATABASE-DOCUMENTATION.md) | Complete ERD, 24 tables & 15 Alembic migrations |
+| [06-CONFIGURATION-GUIDE.md](./docs/06-CONFIGURATION-GUIDE.md) | All environment variables, Gmail SMTP setup & env isolation |
+| [07-SCHOOL-ONBOARDING-GUIDE.md](./docs/07-SCHOOL-ONBOARDING-GUIDE.md) | New client intake checklist, config mapping, launch workflow & multi-school model |
+| [08-SECURITY-AND-BACKUP.md](./docs/08-SECURITY-AND-BACKUP.md) | App/host/DB hardening, privacy rules & backup automation |
+| [09-TROUBLESHOOTING.md](./docs/09-TROUBLESHOOTING.md) | Solutions for common CI/CD, Docker, Alembic, SMTP & TLS errors |
+| [10-DEPLOYMENT-PHYSICAL-SERVER.md](./docs/10-DEPLOYMENT-PHYSICAL-SERVER.md) | On-premise Ubuntu Server hardware, RAID, UPS, Docker & Nginx setup |
+| [11-DEPLOYMENT-AWS-EC2.md](./docs/11-DEPLOYMENT-AWS-EC2.md) | AWS EC2, EBS, Route 53, IAM, S3, RDS & 4 architecture tiers |
+| [12-DEPLOYMENT-OTHER-CLOUD.md](./docs/12-DEPLOYMENT-OTHER-CLOUD.md) | DigitalOcean, Hetzner, Azure, GCP, Capacity Sizing & INR/USD cost optimization |
+| [13-DATABASE-SCALING-STRATEGY.md](./docs/13-DATABASE-SCALING-STRATEGY.md) | `postgres_data` deep dive, Managed PG comparison & RDS migration plan |
+| [14-MAINTENANCE-AND-MONITORING.md](./docs/14-MAINTENANCE-AND-MONITORING.md) | Prometheus/Grafana dashboards, Postgres queries & maintenance cadence |
+| [15-PRODUCTION-READINESS-CHECKLIST.md](./docs/15-PRODUCTION-READINESS-CHECKLIST.md) | Pre-launch sign-off & observed production gaps |
+| [ADMIN-USER-GUIDE.md](./docs/user-guides/ADMIN-USER-GUIDE.md) | Step-by-step Administrator / Principal portal manual |
+| [TEACHER-USER-GUIDE.md](./docs/user-guides/TEACHER-USER-GUIDE.md) | Step-by-step Teacher portal manual |
+| [PARENT-USER-GUIDE.md](./docs/user-guides/PARENT-USER-GUIDE.md) | Step-by-step Parent portal manual |
+| [docs/deployment/*](./docs/deployment/docker/README.md) | Quick runbooks: [Physical](./docs/deployment/physical-server/README.md) · [AWS EC2](./docs/deployment/aws-ec2/README.md) · [Other Cloud](./docs/deployment/other-cloud/README.md) · [Docker](./docs/deployment/docker/README.md) · [Nginx](./docs/deployment/nginx/README.md) · [SSL](./docs/deployment/ssl/README.md) · [Backup/Restore](./docs/deployment/backup-restore/README.md) |
+| [COMPLETE-APPLICATION-REBUILD-PROMPT.md](./docs/rebuild/COMPLETE-APPLICATION-REBUILD-PROMPT.md) | Standalone prompt to rebuild the entire application from zero |
+| [DATABASE-REBUILD-PLAN.md](./docs/rebuild/DATABASE-REBUILD-PLAN.md) | Alembic schema reconstruction plan (`0001`–`0015`) |
+| [IMPLEMENTATION-ROADMAP.md](./docs/rebuild/IMPLEMENTATION-ROADMAP.md) | 12-phase engineering roadmap with acceptance criteria |
